@@ -54,7 +54,8 @@ public partial class MainWindow : Window
         ("Rettangolo", "rect"), ("Rettangolo arrotondato", "roundRect"), ("Ellisse", "ellipse"), ("Triangolo", "triangle"), ("Triangolo rettangolo", "rtTriangle"),
         ("Rombo", "diamond"), ("Parallelogramma", "parallelogram"), ("Trapezio", "trapezoid"), ("Esagono", "hexagon"), ("Ottagono", "octagon"),
         ("Croce", "plus"), ("Freccia destra", "rightArrow"), ("Freccia sinistra", "leftArrow"), ("Freccia su", "upArrow"), ("Freccia giù", "downArrow"),
-        ("Stella a 5 punte", "star5"), ("Chevron", "chevron"), ("Pentagono (freccia)", "homePlate")
+        ("Stella a 5 punte", "star5"), ("Chevron", "chevron"), ("Pentagono (freccia)", "homePlate"),
+        ("Cuore", "heart"), ("Fulmine", "lightningBolt"), ("Fumetto rettangolare", "wedgeRectCallout"), ("Processo", "flowChartProcess"), ("Decisione", "flowChartDecision"), ("Terminatore", "flowChartTerminator"), ("Dati", "flowChartInputOutput"), ("Preparazione", "flowChartPreparation"), ("Connettore", "flowChartConnector")
     };
 
     public MainWindow()

@@ -74,7 +74,34 @@ public static class Geometry
             case "line": case "straightConnector1": return new List<Seg> { M(0, 0), L(w, h) };
             case "bentConnector3": return new List<Seg> { M(0, 0), L(w / 2, 0), L(w / 2, h), L(w, h) };
             case "bentConnector2": return new List<Seg> { M(0, 0), L(w, 0), L(w, h) };
-            // ponytail: ogni altra geometria predefinita (flowchart, callout, fumetti...) è disegnata come rettangolo → aggiungere il caso in questo switch
+            case "flowChartProcess": case "flowChartPredefinedProcess": case "flowChartInternalStorage": return Poly((0, 0), (w, 0), (w, h), (0, h));
+            case "flowChartDecision": return Poly((w / 2, 0), (w, h / 2), (w / 2, h), (0, h / 2));
+            case "flowChartTerminator": return RoundRect(w, h, ss / 2);
+            case "flowChartAlternateProcess": return RoundRect(w, h, ss / 6);
+            case "flowChartInputOutput": { double o = w * 0.2; return Poly((o, 0), (w, 0), (w - o, h), (0, h)); }
+            case "flowChartPreparation": return Poly((w * 0.2, 0), (w * 0.8, 0), (w, h / 2), (w * 0.8, h), (w * 0.2, h), (0, h / 2));
+            case "flowChartConnector": return Ellipse(w / 2, h / 2, w / 2, h / 2);
+            case "flowChartMerge": return Poly((0, 0), (w, 0), (w / 2, h));
+            case "flowChartExtract": return Poly((w / 2, 0), (w, h), (0, h));
+            case "lightningBolt": return Poly((0.39 * w, 0), (0.60 * w, 0.28 * h), (0.51 * w, 0.31 * h), (0.77 * w, 0.56 * h), (0.68 * w, 0.60 * h), (w, h), (0.46 * w, 0.69 * h), (0.55 * w, 0.66 * h), (0.25 * w, 0.37 * h), (0.33 * w, 0.33 * h), (0, 0.15 * h));   // ponytail: sagoma approssimata, non i punti esatti di PowerPoint
+            case "heart":
+                return new List<Seg> { M(0.5 * w, h), C(0.22 * w, 0.82 * h, 0, 0.58 * h, 0, 0.3 * h), C(0, 0.1 * h, 0.15 * w, 0, 0.3 * w, 0), C(0.4 * w, 0, 0.5 * w, 0.1 * h, 0.5 * w, 0.25 * h), C(0.5 * w, 0.1 * h, 0.6 * w, 0, 0.7 * w, 0), C(0.85 * w, 0, w, 0.1 * h, w, 0.3 * h), C(w, 0.58 * h, 0.78 * w, 0.82 * h, 0.5 * w, h), Z };   // ponytail: curve approssimate
+            case "wedgeRectCallout": case "wedgeRoundRectCallout":   // ponytail: il fumetto arrotondato ha angoli vivi; la coda parte dal lato più vicino alla punta
+                {
+                    double tx = w / 2 + A("adj1", -20833) * w, ty = h / 2 + A("adj2", 62500) * h, dx = (tx - w / 2) / w, dy = (ty - h / 2) / h;
+                    bool pos = (Math.Abs(dy) >= Math.Abs(dx) ? dx : dy) > 0;   // la punta è nella metà destra/bassa → base della coda a 7/12..5/6
+                    double b1 = pos ? 7.0 / 12 : 1.0 / 6, b2 = pos ? 5.0 / 6 : 5.0 / 12;
+                    var pts = new List<(double, double)> { (0, 0) };
+                    if (Math.Abs(dy) >= Math.Abs(dx) && dy < 0) pts.AddRange(new[] { (w * b1, 0.0), (tx, ty), (w * b2, 0.0) });
+                    pts.Add((w, 0));
+                    if (Math.Abs(dy) < Math.Abs(dx) && dx > 0) pts.AddRange(new[] { (w, h * b1), (tx, ty), (w, h * b2) });
+                    pts.Add((w, h));
+                    if (Math.Abs(dy) >= Math.Abs(dx) && dy > 0) pts.AddRange(new[] { (w * b2, h), (tx, ty), (w * b1, h) });
+                    pts.Add((0, h));
+                    if (Math.Abs(dy) < Math.Abs(dx) && dx < 0) pts.AddRange(new[] { (0.0, h * b2), (tx, ty), (0.0, h * b1) });
+                    return Poly(pts.ToArray());
+                }
+            // ponytail: ogni altra geometria predefinita (callout ellittici, nuvola, ciambella, cilindro…) è disegnata come rettangolo → aggiungere il caso in questo switch
             default: return Poly((0, 0), (w, 0), (w, h), (0, h));
         }
     }

@@ -46,7 +46,7 @@ sono tutti spiegati da differenze reali osservate guardando le immagini:
 
 - **Ombre, bagliore, smusso** (`shadow-effects`, 1,3%): non disegnati (nessun supporto a `effectLst`/`effectRef`).
 - **Riempimento a motivo** (`shape-fills-lines`): il clone usa il colore di primo piano pieno invece del motivo.
-- **Geometrie predefinite non implementate** (`shapes-basic`, cuore e fulmine): disegnate come rettangolo; vale per tutte le geometrie fuori dalle 18 supportate.
+- **Geometrie predefinite non implementate** (nuvola, ciambella, cilindro, callout ellittici…): disegnate come rettangolo; cuore, fulmine, fumetto rettangolare e i flowchart più usati sono approssimati (sagoma non identica a PowerPoint).
 - **WordArt/contorno del testo** (`wordart`): il clone disegna il testo con riempimento pieno, senza contorno/gradiente del testo.
 - **Gradienti** (`slide-background` slide 2, `shape-fills-lines`): interpolazione lineare in sRGB tra gli stop; i toni intermedi differiscono leggermente da PowerPoint.
 - **Rimpicciolimento automatico** (`autofit-shrink`, 2,8%): PowerPoint, aprendo in sola lettura senza finestra, non ricalcola `fontScale`; il clone fa lo stesso
