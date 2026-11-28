@@ -290,14 +290,15 @@ public sealed partial class SlideRenderer
         // geometria
         var geomEl = prs.Select(p => p?.Element(Ns.A + "prstGeom") ?? p?.Element(Ns.A + "custGeom")).FirstOrDefault(x => x != null);
         bool isLine = sp.Name.LocalName == "cxnSp";
-        List<List<Seg>> paths = new();
+        List<List<Seg>> paths = new(); List<(List<Seg> Segs, bool Lighten)> extras = new();   // extras: sotto-tracciati con riempimento schiarito (es. coperchio del cilindro)
         string prst = "rect";
         if (geomEl?.Name.LocalName == "custGeom") paths = Geometry.Custom(geomEl, box.W, box.H);
         else
         {
             prst = (string?)geomEl?.Attribute("prst") ?? "rect";
             var av = geomEl?.Element(Ns.A + "avLst")?.Elements(Ns.A + "gd").ToDictionary(g => (string)g.Attribute("name")!, g => double.TryParse(((string?)g.Attribute("fmla") ?? "").Replace("val ", ""), out var d) ? d : (double?)null);
-            paths.Add(Geometry.Preset(prst, box.W, box.H, n => av != null && av.TryGetValue(n, out var d) ? d : null));
+            Func<string, double?> adjF = n => av != null && av.TryGetValue(n, out var d) ? d : null;
+            paths.Add(Geometry.Preset(prst, box.W, box.H, adjF)); extras.AddRange(Geometry.Extra(prst, box.W, box.H, adjF));
         }
         bool open = prst is "line" or "straightConnector1" or "bentConnector3" or "bentConnector2" || isLine;
 
@@ -317,6 +318,11 @@ public sealed partial class SlideRenderer
             bool closed = segs.Any(s => s.Kind == SegKind.Close);
             if (fill != null && closed && !picFill || stroke != null)
                 Add(st, new PathItem(placed, closed ? (picFill ? null : fill) : null, stroke), id);
+        }
+        foreach (var (xs, lighten) in extras)
+        {
+            Fill? xfill = fill is SolidFill sf && lighten ? new SolidFill(new Rgba((byte)(sf.Color.R + (255 - sf.Color.R) * 0.4), (byte)(sf.Color.G + (255 - sf.Color.G) * 0.4), (byte)(sf.Color.B + (255 - sf.Color.B) * 0.4), sf.Color.A)) : fill;   // "lighten" di PowerPoint circa 40% verso il bianco
+            if (xfill != null || stroke != null) Add(st, new PathItem(Geometry.Place(xs, box.X, box.Y, box.W, box.H, rot, fh, fv), picFill ? null : xfill, stroke), id);
         }
         if (picFill && fe != null) AddImage(st, fe, box, rot, fh, fv, id);
         if (open && stroke != null)

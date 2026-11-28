@@ -11,9 +11,9 @@ public class OfficeShapeIouTests
     // (prst, soglia IoU): i controlli esatti (rect, ellipse) devono essere quasi identici, le approssimazioni più larghe
     static readonly (string Prst, double Min)[] Cases =
     {
-        ("rect", 0.97), ("ellipse", 0.97), ("diamond", 0.97), ("flowChartDecision", 0.97), ("flowChartTerminator", 0.93), ("flowChartInputOutput", 0.90), ("flowChartPreparation", 0.90),
-        ("flowChartConnector", 0.97), ("flowChartMerge", 0.93), ("flowChartExtract", 0.93), ("heart", 0.80), ("lightningBolt", 0.70), ("wedgeRectCallout", 0.90),
-        ("wedgeEllipseCallout", 0.85), ("donut", 0.93), ("can", 0.90), ("cloud", 0.65),
+        ("rect", 0.97), ("ellipse", 0.97), ("diamond", 0.97), ("flowChartDecision", 0.97), ("flowChartTerminator", 0.98), ("flowChartInputOutput", 0.90), ("flowChartPreparation", 0.90),
+        ("flowChartConnector", 0.97), ("flowChartMerge", 0.93), ("flowChartExtract", 0.93), ("heart", 0.97), ("lightningBolt", 0.97), ("wedgeRectCallout", 0.90),
+        ("wedgeEllipseCallout", 0.85), ("donut", 0.93), ("can", 0.98), ("cloud", 0.95),
     };
 
     [Fact]

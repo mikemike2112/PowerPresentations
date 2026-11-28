@@ -41,6 +41,43 @@ public static class Geometry
         };
     }
 
+    /// <summary>Rettangolo con angoli ellittici (rx, ry).</summary>
+    static List<Seg> RoundRectXY(double w, double h, double rx, double ry)
+    {
+        const double k = 0.5522847498; rx = Math.Min(rx, w / 2); ry = Math.Min(ry, h / 2); double qx = rx * (1 - k), qy = ry * (1 - k);
+        return new List<Seg>
+        {
+            M(rx, 0), L(w - rx, 0), C(w - qx, 0, w, qy, w, ry), L(w, h - ry), C(w, h - qy, w - qx, h, w - rx, h),
+            L(rx, h), C(qx, h, 0, h - qy, 0, h - ry), L(0, ry), C(0, qy, qx, 0, rx, 0), Z
+        };
+    }
+
+    /// <summary>arcTo di DrawingML: arco di ellisse (raggi a, b) dal punto corrente (x, y), angolo iniziale e sweep in gradi "visivi"; ritorna le curve di Bézier (max 90° ciascuna) e aggiorna il punto corrente.</summary>
+    public static List<Seg> ArcTo(ref double x, ref double y, double a, double b, double stDeg, double swDeg)
+    {
+        double th1 = stDeg * Math.PI / 180, th2 = (stDeg + swDeg) * Math.PI / 180;
+        double t1 = Math.Atan2(a * Math.Sin(th1), b * Math.Cos(th1)), t2 = Math.Atan2(a * Math.Sin(th2), b * Math.Cos(th2)), d = t2 - t1, s = swDeg > 0 ? 1 : -1, sw = swDeg * Math.PI / 180;
+        while (s * d < 0) d += s * 2 * Math.PI;
+        while (Math.Abs(d) > Math.Abs(sw) + Math.PI / 2) d -= s * 2 * Math.PI;
+        double cx = x - a * Math.Cos(t1), cy = y - b * Math.Sin(t1); int n = Math.Max(1, (int)Math.Ceiling(Math.Abs(d) / (Math.PI / 2) - 1e-9)); double step = d / n, k = 4.0 / 3 * Math.Tan(step / 4);
+        var l = new List<Seg>();
+        for (int i = 0; i < n; i++)
+        {
+            double ta = t1 + i * step, tb = ta + step;
+            double x0 = cx + a * Math.Cos(ta), y0 = cy + b * Math.Sin(ta), x3 = cx + a * Math.Cos(tb), y3 = cy + b * Math.Sin(tb);
+            l.Add(C(x0 - k * a * Math.Sin(ta), y0 + k * b * Math.Cos(ta), x3 + k * a * Math.Sin(tb), y3 - k * b * Math.Cos(tb), x3, y3)); x = x3; y = y3;
+        }
+        return l;
+    }
+
+    /// <summary>Sotto-tracciati aggiuntivi di una geometria (riempimento schiarito o normale, stesso contorno).</summary>
+    public static List<(List<Seg> Segs, bool Lighten)> Extra(string prst, double w, double h, Func<string, double?> adj)
+    {
+        if (prst != "can") return new();
+        double ss = Math.Min(w, h), a = adj("adj") is { } v ? v / 100000.0 : 0.25, y1 = Math.Min(ss * a / 2, h / 2 - 0.01), k = 0.5522847498, rx = w / 2;
+        return new() { (new List<Seg> { M(0, y1), C(0, y1 - k * y1, rx - k * rx, 0, rx, 0), C(rx + k * rx, 0, w, y1 - k * y1, w, y1), C(w, y1 + k * y1, rx + k * rx, 2 * y1, rx, 2 * y1), C(rx - k * rx, 2 * y1, 0, y1 + k * y1, 0, y1), Z }, true) };
+    }
+
     /// <summary>Costruisce il tracciato di un prstGeom con i parametri adj del file.</summary>
     public static List<Seg> Preset(string prst, double w, double h, Func<string, double?> adj)
     {
@@ -76,16 +113,23 @@ public static class Geometry
             case "bentConnector2": return new List<Seg> { M(0, 0), L(w, 0), L(w, h) };
             case "flowChartProcess": case "flowChartPredefinedProcess": case "flowChartInternalStorage": return Poly((0, 0), (w, 0), (w, h), (0, h));
             case "flowChartDecision": return Poly((w / 2, 0), (w, h / 2), (w / 2, h), (0, h / 2));
-            case "flowChartTerminator": return RoundRect(w, h, ss / 2);
+            case "flowChartTerminator": return RoundRectXY(w, h, w * 3475 / 21600, h / 2);   // angoli ellittici come in PowerPoint
             case "flowChartAlternateProcess": return RoundRect(w, h, ss / 6);
             case "flowChartInputOutput": { double o = w * 0.2; return Poly((o, 0), (w, 0), (w - o, h), (0, h)); }
             case "flowChartPreparation": return Poly((w * 0.2, 0), (w * 0.8, 0), (w, h / 2), (w * 0.8, h), (w * 0.2, h), (0, h / 2));
             case "flowChartConnector": return Ellipse(w / 2, h / 2, w / 2, h / 2);
             case "flowChartMerge": return Poly((0, 0), (w, 0), (w / 2, h));
             case "flowChartExtract": return Poly((w / 2, 0), (w, h), (0, h));
-            case "lightningBolt": return Poly((0.39 * w, 0), (0.60 * w, 0.28 * h), (0.51 * w, 0.31 * h), (0.77 * w, 0.56 * h), (0.68 * w, 0.60 * h), (w, h), (0.46 * w, 0.69 * h), (0.55 * w, 0.66 * h), (0.25 * w, 0.37 * h), (0.33 * w, 0.33 * h), (0, 0.15 * h));   // ponytail: sagoma approssimata, non i punti esatti di PowerPoint
-            case "heart":
-                return new List<Seg> { M(0.5 * w, h), C(0.22 * w, 0.82 * h, 0, 0.58 * h, 0, 0.3 * h), C(0, 0.1 * h, 0.15 * w, 0, 0.3 * w, 0), C(0.4 * w, 0, 0.5 * w, 0.1 * h, 0.5 * w, 0.25 * h), C(0.5 * w, 0.1 * h, 0.6 * w, 0, 0.7 * w, 0), C(0.85 * w, 0, w, 0.1 * h, w, 0.3 * h), C(w, 0.58 * h, 0.78 * w, 0.82 * h, 0.5 * w, h), Z };   // ponytail: curve approssimate
+            case "lightningBolt":
+                {
+                    var p = new (double, double)[] { (8472, 0), (12860, 6080), (11050, 6797), (16577, 12007), (14767, 12877), (21600, 21600), (10012, 14915), (12222, 13987), (5022, 9705), (7602, 8382), (0, 3890) };   // presetShapeDefinitions, spazio 21600
+                    return Poly(p.Select(q => (q.Item1 * w / 21600, q.Item2 * h / 21600)).ToArray());
+                }
+            case "heart":   // presetShapeDefinitions: due curve di Bézier che sporgono oltre le spalle (dx1 = 49/48 w, dx2 = 10/48 w, y1 = -h/3)
+                {
+                    double hc = w / 2, dx1 = w * 49 / 48, dx2 = w * 10 / 48, y1 = -h / 3;
+                    return new List<Seg> { M(hc, h / 4), C(hc + dx2, y1, hc + dx1, h / 4, hc, h), C(hc - dx1, h / 4, hc - dx2, y1, hc, h / 4), Z };
+                }
             case "wedgeRectCallout": case "wedgeRoundRectCallout":   // ponytail: il fumetto arrotondato ha angoli vivi; la coda parte dal lato più vicino alla punta
                 {
                     double tx = w / 2 + A("adj1", -20833) * w, ty = h / 2 + A("adj2", 62500) * h, dx = (tx - w / 2) / w, dy = (ty - h / 2) / h;
@@ -108,27 +152,20 @@ public static class Geometry
                     l.AddRange(new[] { M(cx + ix, cy), C(cx + ix, cy - k * iy, cx + k * ix, cy - iy, cx, cy - iy), C(cx - k * ix, cy - iy, cx - ix, cy - k * iy, cx - ix, cy), C(cx - ix, cy + k * iy, cx - k * ix, cy + iy, cx, cy + iy), C(cx + k * ix, cy + iy, cx + ix, cy + k * iy, cx + ix, cy), Z });
                     return l;
                 }
-            case "can":
+            case "can":   // corpo (riempimento normale); il coperchio è un sotto-tracciato schiarito in Extra
                 {
-                    double y1 = ss * A("adj", 25000) / 2, k = 0.5522847498, rx = w / 2;
-                    y1 = Math.Min(y1, h / 2 - 0.01);
+                    double y1 = Math.Min(ss * A("adj", 25000) / 2, h / 2 - 0.01), k = 0.5522847498, rx = w / 2;
                     return new List<Seg>
                     {
-                        M(0, y1), C(0, y1 - k * y1, rx - k * rx, 0, rx, 0), C(rx + k * rx, 0, w, y1 - k * y1, w, y1), L(w, h - y1), C(w, h - y1 + k * y1, rx + k * rx, h, rx, h), C(rx - k * rx, h, 0, h - y1 + k * y1, 0, h - y1), Z,
-                        M(0, y1), C(0, y1 + k * y1, rx - k * rx, 2 * y1, rx, 2 * y1), C(rx + k * rx, 2 * y1, w, y1 + k * y1, w, y1)   // bordo anteriore del coperchio (solo contorno)
+                        M(0, y1), C(0, y1 - k * y1, rx - k * rx, 0, rx, 0), C(rx + k * rx, 0, w, y1 - k * y1, w, y1), L(w, h - y1), C(w, h - y1 + k * y1, rx + k * rx, h, rx, h), C(rx - k * rx, h, 0, h - y1 + k * y1, 0, h - y1), Z
                     };
                 }
-            case "cloud":   // ponytail: nuvola a 9 lobi su un'ellisse, non la sagoma esatta di PowerPoint
+            case "cloud":   // contorno di presetShapeDefinitions (11 archi nello spazio 43200); le piccole curve interne di PowerPoint non ci sono
                 {
-                    const int n = 9; var l = new List<Seg>(); double cx = w / 2, cy = h / 2, rx = w * 0.42, ry = h * 0.40;
-                    (double, double) P(int i) { double a = 2 * Math.PI * i / n - Math.PI / 2; return (cx + rx * Math.Cos(a), cy + ry * Math.Sin(a)); }
-                    var p0 = P(0); l.Add(M(p0.Item1, p0.Item2));
-                    for (int i = 0; i < n; i++)
-                    {
-                        var a = P(i); var b = P(i + 1); double am = 2 * Math.PI * (i + 0.5) / n - Math.PI / 2, bump = 1.45;
-                        double mx = cx + rx * bump * Math.Cos(am), my = cy + ry * bump * Math.Sin(am);   // il lobo sporge oltre l'ellisse
-                        l.Add(C(a.Item1 + (mx - a.Item1) * 0.9, a.Item2 + (my - a.Item2) * 0.9, b.Item1 + (mx - b.Item1) * 0.9, b.Item2 + (my - b.Item2) * 0.9, b.Item1, b.Item2));
-                    }
+                    var l = new List<Seg>(); double x = 3900, y = 14370, sx = w / 43200, sy = h / 43200;
+                    l.Add(M(x * sx, y * sy));
+                    foreach (var (a, bb, st, sw) in new (double, double, double, double)[] { (6753, 9190, -11429249, 7426832), (5333, 7267, -8646143, 5396714), (4365, 5945, -8748475, 5983381), (4857, 6595, -7859164, 7034504), (5333, 7273, -4722533, 6541615), (6775, 9220, -2776035, 7816140), (5785, 7867, 37501, 6842000), (6752, 9215, 1347096, 6910353), (7720, 10543, 3974558, 4542661), (4360, 5918, -16496525, 8804134), (4345, 6071, -14809710, 9151131) })
+                        foreach (var s in ArcTo(ref x, ref y, a, bb, st / 60000.0, sw / 60000.0)) l.Add(C(s.X1 * sx, s.Y1 * sy, s.X2 * sx, s.Y2 * sy, s.X3 * sx, s.Y3 * sy));
                     l.Add(Z); return l;
                 }
             case "wedgeEllipseCallout":   // ponytail: contorno a poligono (48 punti) con la coda verso la punta

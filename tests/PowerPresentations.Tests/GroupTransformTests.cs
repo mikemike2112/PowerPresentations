@@ -158,7 +158,7 @@ public class PresetShapeTests
             var pts = new SlideRenderer(d).Render(0).Items.OfType<PathItem>().Where(p => p.ShapeId == id).SelectMany(p => p.Segs).Where(s => s.Kind != SegKind.Close).ToList();
             Assert.False(pts.Count == 4 && pts.All(s => (Math.Abs(s.X1 - 100) < 0.5 || Math.Abs(s.X1 - 300) < 0.5) && (Math.Abs(s.Y1 - 100) < 0.5 || Math.Abs(s.Y1 - 220) < 0.5)), prst + " disegnata come rettangolo");
             double tol = prst is "wedgeRectCallout" or "wedgeEllipseCallout" or "cloud" ? 60 : 1;   // la coda del fumetto esce dal riquadro
-            Assert.All(pts, s => { Assert.InRange(s.X1, 100 - tol, 300 + tol); Assert.InRange(s.Y1, 100 - tol, 220 + tol); });
+            if (prst != "heart") Assert.All(pts, s => { Assert.InRange(s.X1, 100 - tol, 300 + tol); Assert.InRange(s.Y1, 100 - tol, 220 + tol); });   // il cuore ha punti di controllo oltre il riquadro (la curva no)
             d.SaveAs(dst);
         }
         Assert.Empty(RoundTripTests.NewErrors(src, dst));
@@ -171,5 +171,18 @@ public class PresetShapeTests
         int id = d.AddShape(0, "wedgeRectCallout", 100, 100, 200, 120);   // adj predefiniti: punta in basso a sinistra (x=-20,8% , y=+62,5%)
         var pts = new SlideRenderer(d).Render(0).Items.OfType<PathItem>().Where(p => p.ShapeId == id).SelectMany(p => p.Segs).Where(s => s.Kind != SegKind.Close).ToList();
         Assert.Contains(pts, s => Math.Abs(s.X1 - (200 - 0.20833 * 200)) < 0.5 && Math.Abs(s.Y1 - (160 + 0.625 * 120)) < 0.5);
+    }
+
+    [Fact]
+    public void Cloud_OutlineCloses_Can_HasLighterLid()
+    {
+        using var d = PptxDocument.Open(Env.CorpusPath("title-slide.pptx"));
+        int cl = d.AddShape(0, "cloud", 100, 100, 432, 432), cn = d.AddShape(0, "can", 100, 100, 200, 120);
+        var dl = new SlideRenderer(d).Render(0);
+        var segs = dl.Items.OfType<PathItem>().First(p => p.ShapeId == cl).Segs.Where(s => s.Kind != SegKind.Close).ToList();
+        Assert.True(Math.Abs(segs[0].X1 - segs[^1].X3) < 4 && Math.Abs(segs[0].Y1 - segs[^1].Y3) < 4, "il contorno della nuvola deve chiudersi");   // 1% del lato (spazio 43200)
+        var can = dl.Items.OfType<PathItem>().Where(p => p.ShapeId == cn).ToList();
+        Assert.Equal(2, can.Count); var body = (SolidFill)can[0].Fill!; var lid = (SolidFill)can[1].Fill!;
+        Assert.True(lid.Color.R > body.Color.R && lid.Color.G > body.Color.G && lid.Color.B > body.Color.B);   // coperchio schiarito
     }
 }
