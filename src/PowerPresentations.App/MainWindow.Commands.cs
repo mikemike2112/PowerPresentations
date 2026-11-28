@@ -163,7 +163,7 @@ public partial class MainWindow
         var shape = new ContextMenu();
         var cut = Item("Taglia", OnCut); var copy = Item("Copia", OnCopy); var paste = Item("Incolla", OnPaste); var dup = Item("Duplica", DuplicateSelection); var del = Item("Elimina", () => OnDeleteShape(this, new RoutedEventArgs()));
         foreach (var m in new[] { cut, copy, paste, dup, del }) shape.Items.Add(m);
-        shape.Opened += (_, _) => { bool any = View.SelectedIds.Count > 0; cut.IsEnabled = copy.IsEnabled = dup.IsEnabled = del.IsEnabled = any; paste.IsEnabled = CanPaste(); };
+        shape.Opened += (_, _) => { bool any = !NoSlides && View.SelectedIds.Count > 0; cut.IsEnabled = copy.IsEnabled = dup.IsEnabled = del.IsEnabled = any; paste.IsEnabled = !NoSlides && CanPaste(); };
         View.ContextMenu = shape;
 
         var thumb = new ContextMenu();
@@ -171,7 +171,7 @@ public partial class MainWindow
         var tx = Item("Taglia", () => CopySlide(true)); var tc = Item("Copia", () => CopySlide(false)); var tp = Item("Incolla", PasteSlide);
         var th = Item("Nascondi/mostra", () => OnToggleHidden(this, new RoutedEventArgs())); var te = Item("Elimina diapositiva", () => OnDeleteSlide(this, new RoutedEventArgs()));
         foreach (var m in new[] { tn, td, tx, tc, tp, th, te }) thumb.Items.Add(m);
-        thumb.Opened += (_, _) => tp.IsEnabled = _slideClip != null;
+        thumb.Opened += (_, _) => { foreach (var m in thumb.Items.OfType<MenuItem>()) m.IsEnabled = !NoSlides || m == tn; tp.IsEnabled = !NoSlides && _slideClip != null; };
         Thumbs.ContextMenu = thumb;
         Thumbs.PreviewMouseRightButtonDown += (_, e) =>
         {

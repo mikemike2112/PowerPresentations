@@ -67,7 +67,11 @@ public static class PrivacyShield
         if (comments > 0) rep.Findings.Add(new PrivacyFinding("comments", "Commenti", "Commenti nelle slide", $"{comments} elenchi di commenti (testo e data restano se si anonimizza)"));
         // percorsi locali e nomi utente nei metadati
         foreach (var e in z.Entries.Where(e => e.FullName.StartsWith("docProps/") && e.FullName.EndsWith(".xml")))
-            foreach (Match m in LocalPath.Matches(Read(e))) rep.Findings.Add(new PrivacyFinding($"path:{e.FullName}:{m.Value}", "Percorsi locali", "Percorso in " + e.FullName.Split('/').Last(), m.Value));
+        {
+            var px = TryXml(z, e.FullName);
+            if (px == null) { rep.Warnings.Add($"{e.FullName} non è un XML valido: NON viene analizzato né ripulito."); continue; }
+            foreach (var m in px.DescendantNodes().OfType<XText>().SelectMany(t => LocalPath.Matches(t.Value).Cast<Match>())) rep.Findings.Add(new PrivacyFinding($"path:{e.FullName}:{m.Value}", "Percorsi locali", "Percorso in " + e.FullName.Split('/').Last(), m.Value));   // su testo decodificato (come Clean): & e altre entità
+        }
         if (z.Entries.Any(e => e.FullName.StartsWith("docProps/thumbnail", StringComparison.OrdinalIgnoreCase)))
             rep.Findings.Add(new PrivacyFinding("thumbnail", "Anteprima", "Miniatura del file", "docProps/thumbnail (mostra la prima slide)"));
 
@@ -95,10 +99,12 @@ public static class PrivacyShield
     }
 
     // ---------- pulizia della copia ----------
-    static void Edit(ZipArchive z, string name, Func<XDocument, bool> change)
+    static void Edit(ZipArchive z, string name, Func<XDocument, bool> change, List<string> removed)
     {
         var e = z.GetEntry(name); if (e == null) return;
-        XDocument x; using (var s = e.Open()) x = XDocument.Load(s);
+        XDocument x;
+        try { using var s = e.Open(); x = XDocument.Load(s); }
+        catch (System.Xml.XmlException) { removed.Add($"ATTENZIONE: {name} non è un XML valido, non ripulito"); return; }
         if (!change(x)) return;
         e.Delete(); var ne = z.CreateEntry(name);
         using var w = new StreamWriter(ne.Open(), new UTF8Encoding(false)); w.Write(x.Declaration != null ? x.Declaration + "\n" : "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"); w.Write(x.Root!.ToString(SaveOptions.DisableFormatting));
@@ -145,20 +151,20 @@ public static class PrivacyShield
                     foreach (var (id, el, label) in new[] { ("author", Dc + "creator", "Autore"), ("lastAuthor", Cp + "lastModifiedBy", "Ultimo autore") })
                         if (ids.Contains(id)) foreach (var e in x.Descendants(el).Where(e => e.Value.Length > 0)) { e.Value = ""; ch = true; removed.Add(label); }
                     return ch;
-                });
+                }, removed);
                 Edit(z, "docProps/app.xml", x =>
                 {
                     bool ch = false;
                     foreach (var (id, nm, label) in new[] { ("company", "Company", "Società"), ("manager", "Manager", "Manager") })
                         if (ids.Contains(id)) foreach (var e in x.Descendants().Where(e => e.Name.LocalName == nm && e.Value.Length > 0)) { e.Value = ""; ch = true; removed.Add(label); }
                     return ch;
-                });
+                }, removed);
                 Edit(z, "docProps/custom.xml", x =>
                 {
                     var del = x.Descendants().Where(e => e.Name.LocalName == "property" && ids.Contains("custom:" + (string?)e.Attribute("name"))).ToList();
                     foreach (var e in del) { removed.Add("Proprietà personalizzata «" + (string?)e.Attribute("name") + "»"); e.Remove(); }
                     return del.Count > 0;
-                });
+                }, removed);
                 // percorsi locali nei metadati: si tiene solo il nome del file
                 foreach (var e in z.Entries.Where(e => e.FullName.StartsWith("docProps/") && e.FullName.EndsWith(".xml")).ToList())
                     Edit(z, e.FullName, x =>
@@ -170,7 +176,7 @@ public static class PrivacyShield
                             if (nv != t.Value) { t.Value = nv; ch = true; removed.Add("Percorso locale in " + e.FullName.Split('/').Last()); }
                         }
                         return ch;
-                    });
+                    }, removed);
                 // autori (anonimizzazione coerente: stesso nome → stesso «Autore N»)
                 var map = new Dictionary<string, string>(StringComparer.Ordinal);
                 string Anon(string v) { if (!map.TryGetValue(v, out var a)) map[v] = a = "Autore " + (map.Count + 1); return a; }
@@ -189,7 +195,7 @@ public static class PrivacyShield
                         }
                         if (ch) removed.Add($"Autori anonimizzati in {name.Split('/').Last()} ({map.Count})");
                         return ch;
-                    });
+                    }, removed);
             }
             data = ms.ToArray();
         }

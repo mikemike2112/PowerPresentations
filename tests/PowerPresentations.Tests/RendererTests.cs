@@ -46,6 +46,18 @@ public class RendererTests
     }
 
     [Fact]
+    public void Gradient_NonNumericPos_DoesNotThrow()
+    {
+        using var d = PptxDocument.New();
+        int id = d.AddShape(0, "rect", 20, 20, 100, 60);
+        var sp = d.Slides[0].Slide!.Descendants<DocumentFormat.OpenXml.Presentation.Shape>().First(x => x.NonVisualShapeProperties!.NonVisualDrawingProperties!.Id!.Value == (uint)id).ShapeProperties!;
+        foreach (var c in sp.Elements<DocumentFormat.OpenXml.Drawing.SolidFill>().ToList()) c.Remove();
+        var xml = "<a:gradFill xmlns:a=QQhttp://schemas.openxmlformats.org/drawingml/2006/mainQQ><a:gsLst><a:gs pos=QQxQQ><a:srgbClr val=QQFF0000QQ/></a:gs><a:gs pos=QQ100000QQ><a:srgbClr val=QQ0000FFQQ/></a:gs></a:gsLst><a:lin ang=QQzzQQ/></a:gradFill>".Replace("QQ", "\"");
+        sp.GetFirstChild<DocumentFormat.OpenXml.Drawing.PresetGeometry>()!.InsertAfterSelf(new DocumentFormat.OpenXml.Drawing.GradientFill(xml));
+        Assert.Contains(new SlideRenderer(d).Render(0).Items.OfType<PathItem>(), p => p.Fill is GradientFill);   // prima: FormatException inghiottita, forma senza riempimento
+    }
+
+    [Fact]
     public void ThemeColors_AreReadFromFile()
     {
         var dl = Render("theme-custom-colors.pptx");

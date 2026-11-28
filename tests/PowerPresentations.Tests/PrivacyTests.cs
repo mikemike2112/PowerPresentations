@@ -48,6 +48,35 @@ public class PrivacyTests
 
     static string Sha(byte[] b) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(b));
 
+    static byte[] WithEntry(string name, string xml)
+    {
+        var f = Path.Combine(Env.Work, "privacy-entry.pptx");
+        using (var d = PptxDocument.New()) d.SaveAs(f);
+        using var z = ZipFile.Open(f, ZipArchiveMode.Update);
+        z.GetEntry(name)?.Delete();
+        using (var w = new StreamWriter(z.CreateEntry(name).Open(), new UTF8Encoding(false))) w.Write(xml);
+        z.Dispose(); return File.ReadAllBytes(f);
+    }
+
+    [Fact]
+    public void Clean_LocalPathWithXmlEntity_IsCleaned()
+    {
+        var data = WithEntry("docProps/custom.xml", "<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/custom-properties\"><property name=\"p\"><v>C:\\Users\\R&amp;D\\cartella\\file.txt</v></property></Properties>");
+        var rep = PrivacyShield.Scan(data);
+        var f = Assert.Single(rep.Findings, x => x.Category == "Percorsi locali"); Assert.Contains("R&D", f.Value);
+        var (clean, _) = PrivacyShield.Clean(data, new HashSet<string> { f.Id });
+        Assert.DoesNotContain("R&amp;D", AllText(clean)); Assert.Contains("file.txt", AllText(clean));
+    }
+
+    [Fact]
+    public void ScanAndClean_MalformedDocProps_DoNotThrow_AndWarn()
+    {
+        var data = WithEntry("docProps/app.xml", "<Properties><Company>x");
+        var rep = PrivacyShield.Scan(data); Assert.Contains(rep.Warnings, w => w.Contains("docProps/app.xml"));
+        var (_, removed) = PrivacyShield.Clean(data, new HashSet<string> { "company" });
+        Assert.Contains(removed, r => r.Contains("docProps/app.xml") && r.Contains("non è un XML valido"));
+    }
+
     [Fact]
     public void Scan_FindsKnownValues_WithRealValues()
     {

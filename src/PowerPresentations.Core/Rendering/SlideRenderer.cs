@@ -116,6 +116,9 @@ public sealed partial class SlideRenderer
     static XElement? FillEl(XElement? pr) => pr?.Elements().FirstOrDefault(e => e.Name.LocalName is "noFill" or "solidFill" or "gradFill" or "blipFill" or "pattFill" or "grpFill");
 
     // ---------- fill / line ----------
+    /// <summary>Numero di un attributo XML; se manca o non è numerico, il valore di riserva (file non fidato: niente FormatException).</summary>
+    static double Num(XAttribute? a, double fallback) => a != null && double.TryParse(a.Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
+
     Fill? ResolveFill(St st, XElement? f, Rgba? ph)
     {
         if (f == null) return null;
@@ -127,10 +130,10 @@ public sealed partial class SlideRenderer
                 {
                     var stops = new List<GradStop>();
                     foreach (var gs in f.Element(Ns.A + "gsLst")?.Elements(Ns.A + "gs") ?? Enumerable.Empty<XElement>())
-                        if (st.Cc.Resolve(gs.Elements().FirstOrDefault(), ph) is { } gc) stops.Add(new GradStop(((double?)gs.Attribute("pos") ?? 0) / 100000.0, gc));
+                        if (st.Cc.Resolve(gs.Elements().FirstOrDefault(), ph) is { } gc) stops.Add(new GradStop(Num(gs.Attribute("pos"), 0) / 100000.0, gc));
                     if (stops.Count == 0) return null;
                     if (stops.Count == 1) return new SolidFill(stops[0].Color);
-                    double ang = ((double?)f.Element(Ns.A + "lin")?.Attribute("ang") ?? 5400000) / 60000.0; // ponytail: gradienti radiali/path → lineari
+                    double ang = Num(f.Element(Ns.A + "lin")?.Attribute("ang"), 5400000) / 60000.0; // ponytail: gradienti radiali/path → lineari
                     return new GradientFill(stops.OrderBy(s => s.Pos).ToList(), ang);
                 }
         }

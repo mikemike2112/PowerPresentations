@@ -722,6 +722,9 @@ public partial class MainWindow : Window
         return (show, pv);
     }
 
+    /// <summary>File senza diapositive: i comandi sulla slide corrente non hanno nulla su cui lavorare.</summary>
+    bool NoSlides => _doc == null || _doc.Slides.Count == 0;
+
     void OnWindowKey(object s, KeyEventArgs e)
     {
         var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
@@ -733,12 +736,12 @@ public partial class MainWindow : Window
         else if (ctrl && e.Key == Key.Z && !typing) { DoUndo(); e.Handled = true; }
         else if (ctrl && e.Key == Key.Y && !typing) { DoRedo(); e.Handled = true; }
         else if (ctrl && e.Key == Key.E) { Search.Focus(); e.Handled = true; }
-        else if (ctrl && e.Key is Key.C or Key.X or Key.V && !typing && _doc != null) { ClipboardKey(e.Key); e.Handled = true; }
-        else if (ctrl && e.Key is Key.F or Key.H && _doc != null) { OnFindReplace(); e.Handled = true; }
-        else if (ctrl && e.Key == Key.A && !typing && _doc != null && !_sorter) { SelectAllShapes(); e.Handled = true; }
-        else if (e.Key == Key.Delete && View.IsKeyboardFocused && View.SelectedIds.Count > 0) { OnDeleteShape(this, e); e.Handled = true; }
-        else if (View.IsKeyboardFocused && e.Key == Key.PageDown && _doc != null) { ShowSlide(_cur + 1); e.Handled = true; }
-        else if (View.IsKeyboardFocused && e.Key == Key.PageUp && _doc != null) { ShowSlide(_cur - 1); e.Handled = true; }
+        else if (ctrl && e.Key is Key.C or Key.X or Key.V && !typing && !NoSlides) { ClipboardKey(e.Key); e.Handled = true; }
+        else if (ctrl && e.Key is Key.F or Key.H && !NoSlides) { OnFindReplace(); e.Handled = true; }
+        else if (ctrl && e.Key == Key.A && !typing && !NoSlides && !_sorter) { SelectAllShapes(); e.Handled = true; }
+        else if (e.Key == Key.Delete && View.IsKeyboardFocused && !NoSlides && View.SelectedIds.Count > 0) { OnDeleteShape(this, e); e.Handled = true; }
+        else if (View.IsKeyboardFocused && e.Key == Key.PageDown && !NoSlides) { ShowSlide(_cur + 1); e.Handled = true; }
+        else if (View.IsKeyboardFocused && e.Key == Key.PageUp && !NoSlides) { ShowSlide(_cur - 1); e.Handled = true; }
     }
 
     // ---------- schermate per la documentazione ----------
