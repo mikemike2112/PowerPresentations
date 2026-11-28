@@ -20,7 +20,7 @@ function Read-Pres($pres, $path) {
             try { if ($sh.HasTextFrame -ne 0 -and $sh.TextFrame.HasText -ne 0) { $e.bullet = [int]$sh.TextFrame.TextRange.Paragraphs(1).ParagraphFormat.Bullet.Type } } catch {}
             try { if ($sh.HasTextFrame -ne 0 -and $sh.TextFrame.HasText -ne 0) { $e.link = [string]$sh.TextFrame.TextRange.Runs(1).ActionSettings(1).Hyperlink.Address } } catch {}
             try { if ($sh.HasTable -ne 0) { $tb = $sh.Table; $cells = @(); for ($r = 1; $r -le $tb.Rows.Count; $r++) { for ($c = 1; $c -le $tb.Columns.Count; $c++) { $cells += $tb.Cell($r, $c).Shape.TextFrame.TextRange.Text } }; $e.table = [ordered]@{ rows = $tb.Rows.Count; cols = $tb.Columns.Count; cells = $cells } } } catch {}
-            try { if ($sh.Type -eq 6) { $e.group = $sh.GroupItems.Count } } catch {}
+            try { if ($sh.Type -eq 6) { $e.group = $sh.GroupItems.Count; $e.items = @(); foreach ($gi in $sh.GroupItems) { $e.items += [ordered]@{ name = $gi.Name; l = [math]::Round($gi.Left, 1); t = [math]::Round($gi.Top, 1); w = [math]::Round($gi.Width, 1); h = [math]::Round($gi.Height, 1); rot = [math]::Round($gi.Rotation, 1); fh = [int]$gi.HorizontalFlip; fv = [int]$gi.VerticalFlip } } } } catch {}
             $sl.shapes += $e
         }
         $o.slides += $sl
