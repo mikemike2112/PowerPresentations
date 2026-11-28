@@ -101,7 +101,44 @@ public static class Geometry
                     if (Math.Abs(dy) < Math.Abs(dx) && dx < 0) pts.AddRange(new[] { (0.0, h * b2), (tx, ty), (0.0, h * b1) });
                     return Poly(pts.ToArray());
                 }
-            // ponytail: ogni altra geometria predefinita (callout ellittici, nuvola, ciambella, cilindro…) è disegnata come rettangolo → aggiungere il caso in questo switch
+            case "donut":
+                {
+                    double dr = ss * A("adj", 25000), rx = w / 2, ry = h / 2, cx = w / 2, cy = h / 2, ix = Math.Max(0.01, rx - dr), iy = Math.Max(0.01, ry - dr); const double k = 0.5522847498;
+                    var l = Ellipse(cx, cy, rx, ry);   // esterno orario, interno antiorario: il foro resta tale con qualunque regola di riempimento
+                    l.AddRange(new[] { M(cx + ix, cy), C(cx + ix, cy - k * iy, cx + k * ix, cy - iy, cx, cy - iy), C(cx - k * ix, cy - iy, cx - ix, cy - k * iy, cx - ix, cy), C(cx - ix, cy + k * iy, cx - k * ix, cy + iy, cx, cy + iy), C(cx + k * ix, cy + iy, cx + ix, cy + k * iy, cx + ix, cy), Z });
+                    return l;
+                }
+            case "can":
+                {
+                    double y1 = ss * A("adj", 25000) / 2, k = 0.5522847498, rx = w / 2;
+                    y1 = Math.Min(y1, h / 2 - 0.01);
+                    return new List<Seg>
+                    {
+                        M(0, y1), C(0, y1 - k * y1, rx - k * rx, 0, rx, 0), C(rx + k * rx, 0, w, y1 - k * y1, w, y1), L(w, h - y1), C(w, h - y1 + k * y1, rx + k * rx, h, rx, h), C(rx - k * rx, h, 0, h - y1 + k * y1, 0, h - y1), Z,
+                        M(0, y1), C(0, y1 + k * y1, rx - k * rx, 2 * y1, rx, 2 * y1), C(rx + k * rx, 2 * y1, w, y1 + k * y1, w, y1)   // bordo anteriore del coperchio (solo contorno)
+                    };
+                }
+            case "cloud":   // ponytail: nuvola a 9 lobi su un'ellisse, non la sagoma esatta di PowerPoint
+                {
+                    const int n = 9; var l = new List<Seg>(); double cx = w / 2, cy = h / 2, rx = w * 0.42, ry = h * 0.40;
+                    (double, double) P(int i) { double a = 2 * Math.PI * i / n - Math.PI / 2; return (cx + rx * Math.Cos(a), cy + ry * Math.Sin(a)); }
+                    var p0 = P(0); l.Add(M(p0.Item1, p0.Item2));
+                    for (int i = 0; i < n; i++)
+                    {
+                        var a = P(i); var b = P(i + 1); double am = 2 * Math.PI * (i + 0.5) / n - Math.PI / 2, bump = 1.45;
+                        double mx = cx + rx * bump * Math.Cos(am), my = cy + ry * bump * Math.Sin(am);   // il lobo sporge oltre l'ellisse
+                        l.Add(C(a.Item1 + (mx - a.Item1) * 0.9, a.Item2 + (my - a.Item2) * 0.9, b.Item1 + (mx - b.Item1) * 0.9, b.Item2 + (my - b.Item2) * 0.9, b.Item1, b.Item2));
+                    }
+                    l.Add(Z); return l;
+                }
+            case "wedgeEllipseCallout":   // ponytail: contorno a poligono (48 punti) con la coda verso la punta
+                {
+                    double tx = w / 2 + A("adj1", -20833) * w, ty = h / 2 + A("adj2", 62500) * h, th = Math.Atan2((ty - h / 2) / (h / 2), (tx - w / 2) / (w / 2)), gap = 0.22;
+                    var pts = new List<(double, double)>();
+                    for (int i = 0; i <= 48; i++) { double t = th + gap + (2 * Math.PI - 2 * gap) * i / 48; pts.Add((w / 2 + w / 2 * Math.Cos(t), h / 2 + h / 2 * Math.Sin(t))); }
+                    pts.Add((tx, ty)); return Poly(pts.ToArray());
+                }
+            // ponytail: ogni altra geometria predefinita (nuvolette di pensiero, onde, stelle a più punte…) è disegnata come rettangolo → aggiungere il caso in questo switch
             default: return Poly((0, 0), (w, 0), (w, h), (0, h));
         }
     }

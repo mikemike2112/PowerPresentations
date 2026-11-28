@@ -148,7 +148,7 @@ public class PresetShapeTests
 {
     [Theory]
     [InlineData("heart")] [InlineData("lightningBolt")] [InlineData("wedgeRectCallout")] [InlineData("flowChartDecision")] [InlineData("flowChartTerminator")]
-    [InlineData("flowChartInputOutput")] [InlineData("flowChartPreparation")] [InlineData("flowChartConnector")] [InlineData("flowChartMerge")] [InlineData("flowChartExtract")]
+    [InlineData("flowChartInputOutput")] [InlineData("donut")] [InlineData("can")] [InlineData("cloud")] [InlineData("wedgeEllipseCallout")] [InlineData("flowChartPreparation")] [InlineData("flowChartConnector")] [InlineData("flowChartMerge")] [InlineData("flowChartExtract")]
     public void NewPresets_AreNotRectangles_StayInsideBox_AndFileIsValid(string prst)
     {
         var src = Env.CorpusPath("title-slide.pptx"); var dst = Path.Combine(Env.Work, "preset-" + prst + ".pptx");
@@ -157,7 +157,7 @@ public class PresetShapeTests
             int id = d.AddShape(0, prst, 100, 100, 200, 120);
             var pts = new SlideRenderer(d).Render(0).Items.OfType<PathItem>().Where(p => p.ShapeId == id).SelectMany(p => p.Segs).Where(s => s.Kind != SegKind.Close).ToList();
             Assert.False(pts.Count == 4 && pts.All(s => (Math.Abs(s.X1 - 100) < 0.5 || Math.Abs(s.X1 - 300) < 0.5) && (Math.Abs(s.Y1 - 100) < 0.5 || Math.Abs(s.Y1 - 220) < 0.5)), prst + " disegnata come rettangolo");
-            double tol = prst == "wedgeRectCallout" ? 60 : 1;   // la coda del fumetto esce dal riquadro
+            double tol = prst is "wedgeRectCallout" or "wedgeEllipseCallout" or "cloud" ? 60 : 1;   // la coda del fumetto esce dal riquadro
             Assert.All(pts, s => { Assert.InRange(s.X1, 100 - tol, 300 + tol); Assert.InRange(s.Y1, 100 - tol, 220 + tol); });
             d.SaveAs(dst);
         }

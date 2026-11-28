@@ -12,7 +12,18 @@ namespace PowerPresentations.App;
 /// <summary>Disegna una display list con WPF. Coordinate in punti: il chiamante imposta la scala.</summary>
 public static class SlideDrawing
 {
-    static readonly ConditionalWeakTable<byte[], BitmapSource?> Images = new();
+    // Immagini decodificate: chiave = (byte[] per riferimento, larghezza massima). Si decodifica già ridotto (miniature da 320 px non decodificano 12 megapixel)
+    // e il totale resta sotto un tetto di memoria (scarta le più vecchie). [ThreadStatic] Cap: larghezza massima di decodifica del disegno in corso.
+    sealed class RefKey : IEqualityComparer<(byte[] D, int Cap)>
+    {
+        public bool Equals((byte[] D, int Cap) a, (byte[] D, int Cap) b) => ReferenceEquals(a.D, b.D) && a.Cap == b.Cap;
+        public int GetHashCode((byte[] D, int Cap) k) => RuntimeHelpers.GetHashCode(k.D) * 31 + k.Cap;
+    }
+    static readonly Dictionary<(byte[] D, int Cap), (BitmapSource? Bmp, long Size)> Images = new(new RefKey());
+    static readonly Queue<(byte[] D, int Cap)> ImageOrder = new();
+    static long _imageBytes; const long ImageBudget = 256L * 1024 * 1024;
+    [ThreadStatic] static int _cap;
+    static int Cap => _cap == 0 ? 2048 : _cap;
 
     static Color C(Rgba c) => Color.FromArgb(c.A, c.R, c.G, c.B);
 
@@ -141,15 +152,26 @@ public static class SlideDrawing
 
     static BitmapSource? Decode(byte[] data)
     {
-        return Images.GetValue(data, d =>
+        var key = (data, Cap);
+        lock (Images)
         {
+            if (Images.TryGetValue(key, out var hit)) return hit.Bmp;
+            BitmapSource? bmp = null;
             try
             {
-                var bf = BitmapFrame.Create(new MemoryStream(d), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-                bf.Freeze(); return bf;
+                int w = BitmapDecoder.Create(new MemoryStream(data), BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0].PixelWidth;
+                if (w > Cap)   // riduce in decodifica (per JPEG è veloce): larghezza massima = Cap
+                {
+                    var bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.StreamSource = new MemoryStream(data); bi.DecodePixelWidth = Cap; bi.EndInit(); bi.Freeze(); bmp = bi;
+                }
+                else { var bf = BitmapFrame.Create(new MemoryStream(data), BitmapCreateOptions.None, BitmapCacheOption.OnLoad); bf.Freeze(); bmp = bf; }
             }
-            catch (Exception e) when (e is NotSupportedException or FileFormatException or IOException or InvalidOperationException) { return null; }
-        });
+            catch (Exception e) when (e is NotSupportedException or FileFormatException or IOException or InvalidOperationException) { bmp = null; }
+            long size = bmp == null ? 0 : (long)bmp.PixelWidth * bmp.PixelHeight * 4;
+            Images[key] = (bmp, size); ImageOrder.Enqueue(key); _imageBytes += size;
+            while (_imageBytes > ImageBudget && ImageOrder.Count > 1) { var old = ImageOrder.Dequeue(); if (Images.Remove(old, out var o)) _imageBytes -= o.Size; }
+            return bmp;
+        }
     }
 
     static void DrawImage(DrawingContext dc, ImageItem im)
@@ -179,13 +201,16 @@ public static class SlideDrawing
     {
         double k = widthPx / dl.Width;
         int h = (int)Math.Round(dl.Height * k);
-        var dv = new DrawingVisual();
-        using (var dc = dv.RenderOpen())
+        var dv = new DrawingVisual(); int prevCap = _cap;
+        try
         {
+            _cap = Math.Clamp(widthPx, 256, 3200);   // un'immagine non può occupare più della slide: basta questa risoluzione
+            using var dc = dv.RenderOpen();
             dc.PushTransform(new ScaleTransform(k, k));
             Draw(dc, dl);
             dc.Pop();
         }
+        finally { _cap = prevCap; }
         var rtb = new RenderTargetBitmap(widthPx, h, 96, 96, PixelFormats.Pbgra32);
         rtb.Render(dv);
         rtb.Freeze();

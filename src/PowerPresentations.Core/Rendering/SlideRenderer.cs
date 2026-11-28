@@ -17,6 +17,7 @@ public sealed partial class SlideRenderer
 {
     readonly PptxDocument _doc;
     readonly Dictionary<OpenXmlPart, XElement> _cache = new();
+    readonly Dictionary<ImagePart, byte[]?> _imgBytes = new();   // una sola copia dei byte per immagine: chi disegna riconosce la stessa immagine dal riferimento e non la decodifica di nuovo
     public SlideRenderer(PptxDocument doc) { _doc = doc; }
 
     XElement Cached(OpenXmlPart p) { if (!_cache.TryGetValue(p, out var x)) _cache[p] = x = PptxDocument.Xml(p); return x; }
@@ -360,7 +361,7 @@ public sealed partial class SlideRenderer
         if (rid != null && st.Owner.TryGetPartById(rid, out var part) && part is ImagePart ip)
         {
             ct = ip.ContentType;
-            try { using var s = ip.GetStream(); using var ms = new MemoryStream(); s.CopyTo(ms); data = ms.ToArray(); } catch (IOException) { }
+            if (!_imgBytes.TryGetValue(ip, out data)) { try { using var s = ip.GetStream(); using var ms = new MemoryStream(); s.CopyTo(ms); data = ms.ToArray(); } catch (IOException) { } _imgBytes[ip] = data; }
         }
         var sr = blipFill.Element(Ns.A + "srcRect");
         double L = ((double?)sr?.Attribute("l") ?? 0) / 100000, T = ((double?)sr?.Attribute("t") ?? 0) / 100000, R_ = ((double?)sr?.Attribute("r") ?? 0) / 100000, B = ((double?)sr?.Attribute("b") ?? 0) / 100000;

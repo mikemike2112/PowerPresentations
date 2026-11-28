@@ -68,4 +68,23 @@ public class AppCommandTests
         using var z = ZipFile.OpenRead(xps);
         Assert.True(z.Entries.Count(e => e.FullName.EndsWith(".fpage", StringComparison.OrdinalIgnoreCase)) >= visible + 2);   // 150 righe non stanno in una pagina
     }
+
+    /// <summary>Carico: 200 slide, ognuna con un JPEG 4000x3000. Misura (non solo verifica) apertura, miniature, cambio slide, salvataggio; scrive i tempi in work/perf.json.</summary>
+    [Fact, Trait("Category", "Load")]
+    public void Perf_200Slides_BigImages_WithinBudget()
+    {
+        Assert.True(File.Exists(Exe), "Compilare prima l'app: dotnet build");
+        var src = Path.Combine(Env.Work, "perf-200.pptx");
+        using (var mk = Process.Start(new ProcessStartInfo(Exe, $"--perf-make \"{src}\" \"{Env.CorpusPath("title-slide.pptx")}\"") { UseShellExecute = false, RedirectStandardError = true, CreateNoWindow = true })!)
+        { var e = mk.StandardError.ReadToEndAsync(); Assert.True(mk.WaitForExit(10 * 60000)); Assert.True(mk.ExitCode == 0, e.Result); }
+        using var p = Process.Start(new ProcessStartInfo(Exe, $"--perf \"{src}\"") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!;
+        var so = p.StandardOutput.ReadToEndAsync(); var se = p.StandardError.ReadToEndAsync();
+        Assert.True(p.WaitForExit(15 * 60000), "app non terminata"); Assert.True(p.ExitCode == 0, se.Result);
+        var json = so.Result.Trim().Split((char)10).Last().Trim(); File.WriteAllText(Path.Combine(Env.Work, "perf.json"), json);
+        using var doc = System.Text.Json.JsonDocument.Parse(json); var r = doc.RootElement;
+        Assert.Equal(200, r.GetProperty("slides").GetInt32());
+        Assert.True(r.GetProperty("openMs").GetInt64() < 10000, json); Assert.True(r.GetProperty("thumbsMs").GetInt64() < 60000, json);
+        Assert.True(r.GetProperty("viewMs").GetInt64() < 1500, json); Assert.True(r.GetProperty("saveMs").GetInt64() < 20000, json);
+        Assert.True(r.GetProperty("workingSetMb").GetInt64() < 2500, json);
+    }
 }

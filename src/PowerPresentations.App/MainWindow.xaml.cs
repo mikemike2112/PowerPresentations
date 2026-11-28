@@ -55,7 +55,7 @@ public partial class MainWindow : Window
         ("Rombo", "diamond"), ("Parallelogramma", "parallelogram"), ("Trapezio", "trapezoid"), ("Esagono", "hexagon"), ("Ottagono", "octagon"),
         ("Croce", "plus"), ("Freccia destra", "rightArrow"), ("Freccia sinistra", "leftArrow"), ("Freccia su", "upArrow"), ("Freccia giù", "downArrow"),
         ("Stella a 5 punte", "star5"), ("Chevron", "chevron"), ("Pentagono (freccia)", "homePlate"),
-        ("Cuore", "heart"), ("Fulmine", "lightningBolt"), ("Fumetto rettangolare", "wedgeRectCallout"), ("Processo", "flowChartProcess"), ("Decisione", "flowChartDecision"), ("Terminatore", "flowChartTerminator"), ("Dati", "flowChartInputOutput"), ("Preparazione", "flowChartPreparation"), ("Connettore", "flowChartConnector")
+        ("Cuore", "heart"), ("Fulmine", "lightningBolt"), ("Fumetto rettangolare", "wedgeRectCallout"), ("Fumetto ovale", "wedgeEllipseCallout"), ("Nuvola", "cloud"), ("Ciambella", "donut"), ("Cilindro", "can"), ("Processo", "flowChartProcess"), ("Decisione", "flowChartDecision"), ("Terminatore", "flowChartTerminator"), ("Dati", "flowChartInputOutput"), ("Preparazione", "flowChartPreparation"), ("Connettore", "flowChartConnector")
     };
 
     public MainWindow()
@@ -344,8 +344,9 @@ public partial class MainWindow : Window
     // ---------- miniature ----------
     ThumbItem MakeThumb(int i)
     {
-        var bmp = SlideDrawing.ToBitmap(_r!.Render(i), 320);
-        var first = _r.Render(i).Items.OfType<TextItem>().FirstOrDefault()?.Text ?? "";
+        var dl = _r!.Render(i);   // una sola render per miniatura (prima erano due)
+        var bmp = SlideDrawing.ToBitmap(dl, 320);
+        var first = dl.Items.OfType<TextItem>().FirstOrDefault()?.Text ?? "";
         return new ThumbItem { Title = $"Diapositiva {i + 1}: {first}", Number = i + 1, Image = bmp, Opacity = _doc!.IsHidden(i) ? 0.4 : 1, Width = _sorter ? 300 : 170 };
     }
 
