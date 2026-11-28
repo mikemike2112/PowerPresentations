@@ -50,4 +50,22 @@ public class AppCommandTests
         using var r = new StreamReader(pages[0].Open()); var head = r.ReadToEnd();
         var m = System.Text.RegularExpressions.Regex.Match(head, "Width=\"([0-9.]+)\" Height=\"([0-9.]+)\""); Assert.True(m.Success); Assert.True(double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) > double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));   // verticale
     }
+
+    [Fact]
+    public void Print_LongNotes_ContinueOnNextPages()
+    {
+        Assert.True(File.Exists(Exe), "Compilare prima l'app: dotnet build");
+        var src = Path.Combine(Env.Work, "print-long-notes.pptx"); var xps = Path.Combine(Env.Work, "print-long-notes.xps");
+        int visible;
+        using (var d = Core.PptxDocument.Open(Env.CorpusPath("hidden-slide.pptx")))
+        {
+            visible = Enumerable.Range(0, d.Slides.Count).Count(i => !d.IsHidden(i)); int first = Enumerable.Range(0, d.Slides.Count).First(i => !d.IsHidden(i));
+            d.SetNotes(first, string.Join(char.ToString((char)10), Enumerable.Range(1, 150).Select(i => "Riga di nota numero " + i))); d.SaveAs(src);
+        }
+        using var p = Process.Start(new ProcessStartInfo(Exe, $"--print-xps \"{src}\" \"{xps}\" 1 999 notes") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!;
+        var so = p.StandardOutput.ReadToEndAsync(); var se = p.StandardError.ReadToEndAsync();
+        Assert.True(p.WaitForExit(60000), "app non terminata"); Assert.True(p.ExitCode == 0, se.Result);
+        using var z = ZipFile.OpenRead(xps);
+        Assert.True(z.Entries.Count(e => e.FullName.EndsWith(".fpage", StringComparison.OrdinalIgnoreCase)) >= visible + 2);   // 150 righe non stanno in una pagina
+    }
 }

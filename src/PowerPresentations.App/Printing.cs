@@ -33,17 +33,28 @@ public static class SlidePrint
         return fd;
     }
 
-    /// <summary>Pagina note (come nel PDF): slide in alto, note a capo sotto; le note oltre la pagina si tagliano (ponytail → più pagine).</summary>
+    /// <summary>Pagine note (come nel PDF): slide in alto e note a capo sotto; le note lunghe continuano su pagine successive senza slide.</summary>
     static void AddNotesPage(FixedDocument fd, PptxDocument doc, DisplayList dl, int i, double pageW, double pageH)
     {
-        double w = pageW - 96, k = w / dl.Width, h = dl.Height * k;
-        var img = new Image { Source = SlideDrawing.ToBitmap(dl, (int)Math.Clamp(w * 2.5, 800, 3200)), Width = w, Height = h, Stretch = Stretch.Fill };
-        var frame = new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(0.75), Child = img };
-        var txt = new TextBlock { Text = doc.GetNotes(i), FontFamily = new FontFamily("Arial"), FontSize = 14, TextWrapping = TextWrapping.Wrap, Width = w, Height = Math.Max(0, pageH - 48 - h - 24 - 48), TextTrimming = TextTrimming.None };
-        var page = new FixedPage { Width = pageW, Height = pageH, Background = Brushes.White };
-        FixedPage.SetLeft(frame, 48); FixedPage.SetTop(frame, 48); FixedPage.SetLeft(txt, 48); FixedPage.SetTop(txt, 48 + h + 24);
-        page.Children.Add(frame); page.Children.Add(txt);
-        var pc = new PageContent(); ((System.Windows.Markup.IAddChild)pc).AddChild(page); fd.Pages.Add(pc);
+        double w = pageW - 96, k = w / dl.Width, h = dl.Height * k, top = 48 + h + 24;
+        var face = new Typeface("Arial"); const double size = 14;
+        FormattedText Ft(string s) => new(s, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, size, Brushes.Black, 1.0);
+        double lh = Ft("Ag").Height;
+        var lines = NoteLayout.Wrap(doc.GetNotes(i), w, s => Ft(s).WidthIncludingTrailingWhitespace);
+        var pages = NoteLayout.Paginate(lines, (int)((pageH - 48 - top) / lh), (int)((pageH - 96) / lh));
+        for (int p = 0; p < pages.Count; p++)
+        {
+            var page = new FixedPage { Width = pageW, Height = pageH, Background = Brushes.White };
+            if (p == 0)
+            {
+                var img = new Image { Source = SlideDrawing.ToBitmap(dl, (int)Math.Clamp(w * 2.5, 800, 3200)), Width = w, Height = h, Stretch = Stretch.Fill };
+                var frame = new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(0.75), Child = img };
+                FixedPage.SetLeft(frame, 48); FixedPage.SetTop(frame, 48); page.Children.Add(frame);
+            }
+            var txt = new TextBlock { Text = string.Join(Environment.NewLine, pages[p]), FontFamily = new FontFamily("Arial"), FontSize = size };
+            FixedPage.SetLeft(txt, 48); FixedPage.SetTop(txt, p == 0 ? top : 48); page.Children.Add(txt);
+            var pc = new PageContent(); ((System.Windows.Markup.IAddChild)pc).AddChild(page); fd.Pages.Add(pc);
+        }
     }
 
     /// <summary>Scrive la stessa pagina che andrebbe in stampa su un file XPS (usato dal test, senza stampante né dialoghi).</summary>

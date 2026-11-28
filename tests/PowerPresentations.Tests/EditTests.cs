@@ -257,6 +257,9 @@ public class PdfTests
         }
         using var doc = PdfReader.Open(pdf, PdfDocumentOpenMode.Import);
         Assert.Equal(12, doc.PageCount);   // 11 slide + 1 pagina note
+        var pdf2 = Path.Combine(Env.Work, "notes-long.pdf");
+        using (var d = PptxDocument.Open(Env.CorpusPath("layouts-all.pptx"))) { d.SetNotes(1, string.Join('\n', Enumerable.Range(1, 120).Select(i => "Riga di nota numero " + i))); PdfExporter.Export(d, pdf2, includeNotes: true); }
+        using (var d2 = PdfReader.Open(pdf2, PdfDocumentOpenMode.Import)) Assert.True(d2.PageCount >= 14);   // 11 slide + note su più pagine
         Assert.Equal(595, doc.Pages[2].Width.Point, 0.5); Assert.Equal(842, doc.Pages[2].Height.Point, 0.5);
     }
 
@@ -416,5 +419,27 @@ public class SavePlanTests
         var dir = Directory.CreateDirectory(Path.Combine(Env.Work, "saveplan2")).FullName; var dst = Path.Combine(dir, "x.pptx");
         using (var d = PptxDocument.New()) d.SaveAs(dst);
         Assert.Equal(new[] { dst }, Directory.GetFiles(dir));
+    }
+}
+
+public class NoteLayoutTests
+{
+    static double M(string s) => s.Length * 10;   // 10 punti per carattere
+
+    [Fact]
+    public void Wrap_BreaksOnWords_AndKeepsNewlines()
+    {
+        var l = NoteLayout.Wrap("uno due tre\nquattro", 80, M);   // 8 caratteri per riga
+        Assert.Equal(new[] { "uno due", "tre", "quattro" }, l);
+        Assert.Equal(new[] { "a", "", "b" }, NoteLayout.Wrap("a\r\n\r\nb", 80, M));
+    }
+
+    [Fact]
+    public void Paginate_FirstPageShorter_NoLineLost()
+    {
+        var lines = Enumerable.Range(1, 11).Select(i => "r" + i).ToList();
+        var p = NoteLayout.Paginate(lines, 3, 4);
+        Assert.Equal(new[] { 3, 4, 4 }, p.Select(x => x.Count)); Assert.Equal(lines, p.SelectMany(x => x));
+        Assert.Single(NoteLayout.Paginate(new List<string>(), 3, 4)); Assert.Single(NoteLayout.Paginate(lines.Take(2).ToList(), 0, 0).Take(1));
     }
 }

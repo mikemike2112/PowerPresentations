@@ -1,5 +1,4 @@
 using PdfSharp.Drawing;
-using PdfSharp.Drawing.Layout;
 using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 using PowerPresentations.Core.Rendering;
@@ -54,8 +53,16 @@ public static class PdfExporter
         double k = 440 / dl.Width, h = dl.Height * k;
         g.Save(); g.TranslateTransform(77.5, 50); g.ScaleTransform(k); DrawList(g, dl); g.Restore();
         g.DrawRectangle(XPens.Gray, new XRect(77.5, 50, 440, h));
-        // ponytail: testo a capo con XTextFormatter, una sola pagina (le note oltre il bordo si tagliano) → proseguire su altre pagine
-        new XTextFormatter(g).DrawString(notes, new XFont("Arial", 12), XBrushes.Black, new XRect(60, 50 + h + 24, 475, 842 - (50 + h + 24) - 50), XStringFormats.TopLeft);
+        var font = new XFont("Arial", 12); double lh = font.GetHeight(), top = 50 + h + 24;
+        var lines = NoteLayout.Wrap(notes, 475, s => g.MeasureString(s, font).Width);
+        var pages = NoteLayout.Paginate(lines, (int)((842 - 50 - top) / lh), (int)((842 - 100) / lh));   // le note lunghe continuano su pagine successive senza slide
+        for (int pi = 0; pi < pages.Count; pi++)
+        {
+            XGraphics gg = g; if (pi > 0) { var np = pdf.AddPage(); np.Width = XUnit.FromPoint(595); np.Height = XUnit.FromPoint(842); gg = XGraphics.FromPdfPage(np, XGraphicsUnit.Point); }
+            double y = pi == 0 ? top : 50;
+            foreach (var l in pages[pi]) { gg.DrawString(l, font, XBrushes.Black, new XPoint(60, y), XStringFormats.TopLeft); y += lh; }
+            if (pi > 0) gg.Dispose();
+        }
     }
 
     static XGraphicsPath PathOf(IReadOnlyList<Seg> segs)
