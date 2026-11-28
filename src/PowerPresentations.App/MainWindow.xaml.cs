@@ -247,9 +247,12 @@ public partial class MainWindow : Window
     void Snap()
     {
         if (_doc == null) return;
-        _undo.Add(_doc.Snapshot()); if (_undo.Count > 40) _undo.RemoveAt(0);
+        _undo.Add(_doc.Snapshot()); TrimUndo();
         _redo.Clear(); UpdateQuick();
     }
+
+    /// <summary>Al massimo 40 stati e 1 GB in totale (con file molto grandi ogni stato è una copia completa): si scartano i più vecchi.</summary>
+    void TrimUndo() { while (_undo.Count > 40 || (_undo.Count > 1 && _undo.Sum(s => (long)s.Length) > 1L << 30)) _undo.RemoveAt(0); }
 
     void ApplyState(byte[] state)
     {

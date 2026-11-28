@@ -19,7 +19,7 @@ public partial class MainWindow
     T Guard<T>(Func<T> op)
     {
         var before = _doc!.Snapshot();
-        try { var r = op(); _undo.Add(before); if (_undo.Count > 40) _undo.RemoveAt(0); _redo.Clear(); UpdateQuick(); return r; }
+        try { var r = op(); _undo.Add(before); TrimUndo(); _redo.Clear(); UpdateQuick(); return r; }
         catch { _doc.Restore(before); _r = new SlideRenderer(_doc); throw; }
     }
 

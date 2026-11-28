@@ -69,10 +69,18 @@ public sealed partial class PptxDocument : IDisposable
     /// <summary>Copia completa dello stato corrente (per annulla/ripristina).</summary>
     public byte[] Snapshot()
     {
-        _doc.Save();
-        using var o = new MemoryStream();
-        using (var c = _doc.Clone(o)) { }
-        return o.ToArray();
+        byte[] r = Array.Empty<byte>();
+        Finalized(ms => r = ms.ToArray());
+        return r;
+    }
+
+    /// <summary>Finalizza lo zip nello stream in memoria (le part non toccate restano com'erano, senza ricomprimerle), lo passa a <paramref name="use"/> e riapre il documento dallo stesso stream.
+    /// Più veloce di una copia completa del pacchetto (Clone: ~7 s per 160 MB di immagini); come Restore, i riferimenti a part ottenuti prima non sono più validi.</summary>
+    void Finalized(Action<MemoryStream> use)
+    {
+        _doc.Save(); _doc.Dispose();
+        try { _ms.Position = 0; use(_ms); }
+        finally { _ms.Position = 0; _doc = PresentationDocument.Open(_ms, true, new OpenSettings { AutoSave = false }); }
     }
 
     /// <summary>Ripristina uno stato precedente ottenuto con <see cref="Snapshot"/>; i riferimenti a part ottenuti prima non sono più validi.</summary>
@@ -120,8 +128,7 @@ public sealed partial class PptxDocument : IDisposable
         var tmp = full + ".tmp" + Environment.ProcessId;
         try
         {
-            _doc.Save();
-            using (var c = _doc.Clone(tmp, false)) { }
+            Finalized(ms => { using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write); ms.CopyTo(fs); });
             if (File.Exists(full)) File.Replace(tmp, full, null); else File.Move(tmp, full);
         }
         catch

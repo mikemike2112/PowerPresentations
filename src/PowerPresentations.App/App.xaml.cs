@@ -62,8 +62,8 @@ public partial class App : Application
                 using var d = PptxDocument.Open(a[1]); long open = Lap();
                 var r = new SlideRenderer(d); for (int i = 0; i < d.Slides.Count; i++) SlideDrawing.ToBitmap(r.Render(i), 320); long thumbs = Lap();
                 for (int i = 0; i < 5; i++) SlideDrawing.ToBitmap(r.Render(d.Slides.Count / 2 + i), 1280); long view = Lap() / 5;
-                var tmp = Path.Combine(Path.GetTempPath(), "pp-perf-" + Guid.NewGuid().ToString("N") + ".pptx"); d.SaveAs(tmp); long save = Lap(); File.Delete(tmp);
-                Console.Out.WriteLine($"{{\"slides\":{d.Slides.Count},\"openMs\":{open},\"thumbsMs\":{thumbs},\"viewMs\":{view},\"saveMs\":{save},\"workingSetMb\":{Environment.WorkingSet / 1048576}}}");
+                var tmp = Path.Combine(Path.GetTempPath(), "pp-perf-" + Guid.NewGuid().ToString("N") + ".pptx"); d.SaveAs(tmp); long save = Lap(); File.Delete(tmp); d.Snapshot(); long snap = Lap();
+                Console.Out.WriteLine($"{{\"slides\":{d.Slides.Count},\"openMs\":{open},\"thumbsMs\":{thumbs},\"viewMs\":{view},\"saveMs\":{save},\"snapMs\":{snap},\"workingSetMb\":{Environment.WorkingSet / 1048576}}}");
                 Shutdown(0);
             }
             catch (Exception ex) { Console.Error.WriteLine(ex.Message); Shutdown(1); }

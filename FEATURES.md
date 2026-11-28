@@ -101,3 +101,5 @@ un test automatico (nome del test o dello script tra parentesi). `[ ]` = non fat
 - [x] Pulsante ingrandisci/ripristina con icona e tooltip che seguono lo stato ("Ingrandisci" / "Ripristina giù") — `UiTests.WindowResize_*` (UI Automation).
 - [x] Ribbon adattivo: gruppi compatti (solo icone) e poi menu "Altri comandi"; barra del titolo e schede si stringono fino a 640 DIP — `UiTests.WindowResize_*`, screenshot `docs/resize-*.png`.
 - Voci tolte dall'interfaccia (il contenuto già nei file resta conservato): Inserisci → Schermata, Album foto, SmartArt, Grafico, Azione, WordArt, Registrazione schermo, Icone; Presentazione → Registra; Home → Layout, Ripristina (gruppo Diapositive), Sezione, Disponi. Annulla/Ripristina in alto restano.
+
+- [x] P1 Prestazioni con file grandi (200 slide, JPEG 4000x3000, 171 MB): apertura ~0,3 s, 200 miniature ~4,3 s, cambio slide ~40 ms, salvataggio ~4,6 s (era 10 s), annulla (copia di stato) ~0,2 s (era ~7 s); undo limitato a 40 stati e 1 GB — `AppCommandTests.Perf_200Slides_*` (categoria Load)

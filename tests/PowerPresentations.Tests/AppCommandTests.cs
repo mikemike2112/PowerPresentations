@@ -84,7 +84,7 @@ public class AppCommandTests
         using var doc = System.Text.Json.JsonDocument.Parse(json); var r = doc.RootElement;
         Assert.Equal(200, r.GetProperty("slides").GetInt32());
         Assert.True(r.GetProperty("openMs").GetInt64() < 10000, json); Assert.True(r.GetProperty("thumbsMs").GetInt64() < 60000, json);
-        Assert.True(r.GetProperty("viewMs").GetInt64() < 1500, json); Assert.True(r.GetProperty("saveMs").GetInt64() < 20000, json);
+        Assert.True(r.GetProperty("viewMs").GetInt64() < 1500, json); Assert.True(r.GetProperty("saveMs").GetInt64() < 20000, json); Assert.True(r.GetProperty("snapMs").GetInt64() < 8000, json);
         Assert.True(r.GetProperty("workingSetMb").GetInt64() < 2500, json);
     }
 }
