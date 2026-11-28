@@ -1,4 +1,5 @@
 using PdfSharp.Drawing;
+using PdfSharp.Drawing.Layout;
 using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 using PowerPresentations.Core.Rendering;
@@ -21,7 +22,8 @@ public static class PdfExporter
     static XColor Col(Rgba c) => XColor.FromArgb(c.A, c.R, c.G, c.B);
 
     /// <param name="includeHidden">PowerPoint di norma non esporta le slide nascoste.</param>
-    public static void Export(PptxDocument doc, string path, bool includeHidden = false)
+    /// <param name="includeNotes">Come "Pagine note": dopo ogni slide una pagina A4 verticale con la slide in alto e le note sotto (solo le slide con note).</param>
+    public static void Export(PptxDocument doc, string path, bool includeHidden = false, bool includeNotes = false)
     {
         Init();
         var r = new SlideRenderer(doc);
@@ -37,11 +39,23 @@ public static class PdfExporter
             page.Width = XUnit.FromPoint(dl.Width); page.Height = XUnit.FromPoint(dl.Height);
             using var g = XGraphics.FromPdfPage(page, XGraphicsUnit.Point);
             DrawList(g, dl);
+            if (includeNotes && doc.GetNotes(i) is { Length: > 0 } notes) NotesPage(pdf, dl, notes);
         }
         if (pdf.PageCount == 0) throw new InvalidOperationException("Nessuna slide da esportare.");
         var tmp = path + ".tmp";
         try { pdf.Save(tmp); File.Move(tmp, path, true); }
         catch { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { } throw; }   // niente .tmp orfano se il salvataggio fallisce
+    }
+
+    static void NotesPage(PdfDocument pdf, DisplayList dl, string notes)
+    {
+        var page = pdf.AddPage(); page.Width = XUnit.FromPoint(595); page.Height = XUnit.FromPoint(842);
+        using var g = XGraphics.FromPdfPage(page, XGraphicsUnit.Point);
+        double k = 440 / dl.Width, h = dl.Height * k;
+        g.Save(); g.TranslateTransform(77.5, 50); g.ScaleTransform(k); DrawList(g, dl); g.Restore();
+        g.DrawRectangle(XPens.Gray, new XRect(77.5, 50, 440, h));
+        // ponytail: testo a capo con XTextFormatter, una sola pagina (le note oltre il bordo si tagliano) → proseguire su altre pagine
+        new XTextFormatter(g).DrawString(notes, new XFont("Arial", 12), XBrushes.Black, new XRect(60, 50 + h + 24, 475, 842 - (50 + h + 24) - 50), XStringFormats.TopLeft);
     }
 
     static XGraphicsPath PathOf(IReadOnlyList<Seg> segs)

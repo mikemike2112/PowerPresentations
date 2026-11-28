@@ -83,6 +83,8 @@ public sealed partial class PptxDocument
         if ((tg.Rotation?.Value ?? 0) != 0 || tg.HorizontalFlip?.Value == true || tg.VerticalFlip?.Value == true) throw new NotSupportedException("Un gruppo ruotato o ribaltato non si può separare.");   // ponytail: i figli non assorbono rotazione/ribaltamento del gruppo → estenderlo con la composizione delle trasformazioni
         double kx = tg.ChildExtents.Cx!.Value > 0 ? (double)tg.Extents.Cx.Value / tg.ChildExtents.Cx.Value : 1, ky = tg.ChildExtents.Cy!.Value > 0 ? (double)tg.Extents.Cy!.Value / tg.ChildExtents.Cy.Value : 1;
         var kids = grp.Elements().Where(IsShapeEl).ToList(); var ids = new List<int>();
+        if (grp.Elements().Any(e => !IsShapeEl(e) && e is not P.NonVisualGroupShapeProperties and not P.GroupShapeProperties)) throw new NotSupportedException("Il gruppo contiene elementi che non si possono separare senza perderli.");   // es. mc:AlternateContent: meglio rifiutare che perdere dati
+
         foreach (var e in kids)
         {
             if (XfOf(e) is { } xf)

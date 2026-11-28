@@ -247,6 +247,20 @@ public class PdfTests
     }
 
     [Fact]
+    public void Export_WithNotes_AddsA4NotesPageOnlyForSlidesWithNotes()
+    {
+        var pdf = Path.Combine(Env.Work, "notes-pages.pdf");
+        using (var d = PptxDocument.Open(Env.CorpusPath("layouts-all.pptx")))
+        {
+            d.SetNotes(1, "Prima riga delle note\nSeconda riga con parole abbastanza lunghe da andare a capo nella pagina note del PDF esportato.");
+            PdfExporter.Export(d, pdf, includeNotes: true);
+        }
+        using var doc = PdfReader.Open(pdf, PdfDocumentOpenMode.Import);
+        Assert.Equal(12, doc.PageCount);   // 11 slide + 1 pagina note
+        Assert.Equal(595, doc.Pages[2].Width.Point, 0.5); Assert.Equal(842, doc.Pages[2].Height.Point, 0.5);
+    }
+
+    [Fact]
     public void Export_AllCorpus_NoException()
     {
         foreach (var f in Directory.GetFiles(Env.Corpus, "*.pptx"))

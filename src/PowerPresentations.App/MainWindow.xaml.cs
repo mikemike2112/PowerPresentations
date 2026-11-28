@@ -464,9 +464,9 @@ public partial class MainWindow : Window
     {
         if (_doc == null) return;
         CommitEdit();
-        var dlg = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf", FileName = Path.ChangeExtension(_doc.FilePath != null ? Path.GetFileName(_doc.FilePath) : "Presentazione", ".pdf"), DefaultExt = ".pdf" };
+        var dlg = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf|PDF con pagine note (*.pdf)|*.pdf", FileName = Path.ChangeExtension(_doc.FilePath != null ? Path.GetFileName(_doc.FilePath) : "Presentazione", ".pdf"), DefaultExt = ".pdf" };
         if (dlg.ShowDialog(this) != true) return;
-        try { PdfExporter.Export(_doc, dlg.FileName); Status.Text = "PDF esportato: " + dlg.FileName; }
+        try { PdfExporter.Export(_doc, dlg.FileName, includeNotes: dlg.FilterIndex == 2); Status.Text = "PDF esportato: " + dlg.FileName; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         { ThemedDialog.Notify(this, "Esportazione PDF non riuscita", ex.Message, DialogKind.Error); }
     }
