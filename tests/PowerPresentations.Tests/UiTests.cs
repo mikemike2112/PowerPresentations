@@ -235,7 +235,7 @@ public class UiTests : IClassFixture<UiLockFixture>
             var gb = new Core.Rendering.SlideRenderer(g).Render(0).Hits.First(h => h.Id == gid).Box; var (gw, gh) = g.SlideSize;
             File.WriteAllText(Path.Combine(work, "layout.json"), JsonSerializer.Serialize(new { w = sw, h = sh, rotId = rot, lineId = line, tbId = tb,
                 rotAlong = P(300 + 100 * Math.Cos(Math.PI / 4), 220 + 100 * Math.Sin(Math.PI / 4)), rotAcross = P(400, 220),
-                line = new { x = lb.X, y = lb.Y, w = lb.W }, text = new { x = tbb.X, y = tbb.Y, h = tbb.H }, group = new { cx = gb.X + gb.W / 2, cy = gb.Y + gb.H / 2 }, gw, gh }));
+                line = new { x = lb.X, y = lb.Y, w = lb.W }, text = new { x = tbb.X, y = tbb.Y, h = tbb.H }, group = new { cx = gb.X + gb.W / 2, cy = gb.Y + gb.H / 2 }, gw, gh, gsz = new Core.Rendering.SlideRenderer(g).Render(0).Items.OfType<Core.Rendering.TextItem>().First(t => t.Text.Contains("nel")).Size }));
         }
     }
 
@@ -255,5 +255,30 @@ public class UiTests : IClassFixture<UiLockFixture>
         Assert.EndsWith("forma " + line, r.GetProperty("line").GetString());                          // linea sottile
         Assert.True(r.GetProperty("lineXml").GetBoolean()); Assert.True(r.GetProperty("textBr").GetBoolean()); Assert.True(r.GetProperty("insertUndo").GetBoolean());
         Assert.Contains("forma ", r.GetProperty("groupSel").GetString()); Assert.True(r.GetProperty("groupMoved").GetBoolean(), r.GetProperty("groupXs").GetString()); Assert.True(r.GetProperty("groupFmt").GetBoolean());
+        double dx = r.GetProperty("groupDx").GetDouble(), exp = r.GetProperty("groupDxExp").GetDouble();
+        Assert.InRange(dx, exp * 0.85, exp * 1.15);                                                   // spostamento ≈ trascinamento (nessun evento doppio)
+        Assert.Equal("riga dueZ", r.GetProperty("textVal").GetString());                              // una sola Z digitata
+        Assert.Equal((int)(Math.Round(lay.GetProperty("gsz").GetDouble()) + 2) * 100, r.GetProperty("groupSz").GetInt32());   // un solo A+
+    }
+
+    [Fact]
+    public void RealInput_Arrange_GroupUngroup_ZOrder_Align()
+    {
+        var work = Directory.CreateDirectory(Path.Combine(Env.Work, "ui-arrange")).FullName; var shots = Directory.CreateDirectory(Path.Combine(work, "shots")).FullName;
+        int a, b, c; double sw, sh;
+        using (var d = Core.PptxDocument.Open(Env.CorpusPath("title-slide.pptx")))
+        {
+            (sw, sh) = d.SlideSize; a = d.AddShape(0, "rect", 100, 440, 80, 60); b = d.AddShape(0, "ellipse", 300, 420, 80, 60); c = d.AddShape(0, "rect", 500, 460, 80, 60);
+            d.SaveAs(Path.Combine(work, "arr.pptx"));
+        }
+        object P(double x, double y) => new { x, y };
+        File.WriteAllText(Path.Combine(work, "layout.json"), JsonSerializer.Serialize(new { w = sw, h = sh, aId = a, bId = b, cId = c, a = P(140, 470), b = P(340, 450), c = P(540, 490) }));
+        var json = Run("ui-arrange.ps1", $"-Work \"{work}\" -Shots \"{shots}\"", 300000).Trim().Split((char)10).Last().Trim();
+        using var doc = JsonDocument.Parse(json); var r = doc.RootElement;
+        Assert.False(r.TryGetProperty("error", out var err), json + " :: " + err);
+        Assert.True(r.GetProperty("grouped").GetBoolean()); Assert.True(r.GetProperty("ungrouped").GetBoolean());
+        Assert.True(r.GetProperty("frontLast").GetBoolean()); Assert.True(r.GetProperty("backFirst").GetBoolean());
+        var xs = r.GetProperty("leftXs").GetString()!.Split(',').Select(long.Parse).ToList();
+        Assert.Equal(3, xs.Count); Assert.All(xs, x => Assert.Equal(100L * 12700, x));   // allineate al bordo sinistro della selezione (100 pt)
     }
 }

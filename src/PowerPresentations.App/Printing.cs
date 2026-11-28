@@ -33,9 +33,9 @@ public static class SlidePrint
     }
 
     /// <summary>Scrive la stessa pagina che andrebbe in stampa su un file XPS (usato dal test, senza stampante né dialoghi).</summary>
-    public static int WriteXps(PptxDocument doc, string path)
+    public static int WriteXps(PptxDocument doc, string path, int from = 1, int to = int.MaxValue)
     {
-        var fd = Build(doc, new SlideRenderer(doc), 1122.5, 793.7);   // A4 orizzontale a 96 dpi
+        var fd = Build(doc, new SlideRenderer(doc), 1122.5, 793.7, from, to);   // A4 orizzontale a 96 dpi
         if (File.Exists(path)) File.Delete(path);
         using var pkg = System.IO.Packaging.Package.Open(path, FileMode.Create);
         using var xps = new System.Windows.Xps.Packaging.XpsDocument(pkg);

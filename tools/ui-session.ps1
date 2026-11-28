@@ -77,6 +77,7 @@ try {
     ClickAt (Pt $lay 20 20); $tb = Pt $lay ($lay.text.x + 20) ($lay.text.y + $lay.text.h / 2); ClickAt $tb 2
     Keys '^{END}'; Keys 'Z'; Keys '^{ENTER}'; Keys '^s'; $xml = Zip $f 'ppt/slides/slide1.xml'
     $res.textBr = ($xml -match '<a:br') -and ($xml -notmatch [char]0x0B) -and ($xml -match 'Z')
+    $res.textVal = ([regex]::Matches($xml, '<a:t>(riga due[^<]*)</a:t>') | ForEach-Object { $_.Groups[1].Value }) -join '|'
     $before = ([regex]::Matches($xml, '<p:sp[ >]')).Count
     PressBtn 'Inserisci'; PressBtn 'Casella di testo'; Keys '{ESC}'; PressBtn 'Tabella'; Keys '^s'; $mid = Zip $f 'ppt/slides/slide1.xml'
     Keys '^z'; Keys '^z'; Keys '^s'; $after = Zip $f 'ppt/slides/slide1.xml'
@@ -88,9 +89,9 @@ try {
     $gx = GrpOff (Zip $f 'ppt/slides/slide1.xml')
     DragTo $pg @{ X = $pg.X + 50; Y = $pg.Y + 30 }; Keys '^s'
     $gx2 = GrpOff (Zip $f 'ppt/slides/slide1.xml')
-    $res.groupMoved = ([long]$gx2 -gt [long]$gx); $res.groupXs = "$gx -> $gx2 (atteso ~" + [long]($gx + 50 / $pg.K * 12700) + ")"
+    $res.groupMoved = ([long]$gx2 -gt [long]$gx); $res.groupXs = "$gx -> $gx2"; $res.groupDx = ($gx2 - $gx) / 12700.0; $res.groupDxExp = 50 / $pg.K
     PressBtn 'Home'; PressBtn 'Grassetto'; PressBtn 'Corsivo'; PressBtn 'Sottolineato'; PressBtn 'Aumenta dimensione carattere'; PressBtn 'Colore carattere rosso'; Keys '^s'
-    $x = Zip $f 'ppt/slides/slide1.xml'; $res.groupFmt = ($x -match 'b="1"') -and ($x -match 'i="1"') -and ($x -match 'u="sng"') -and ($x -match 'C00000')
+    $x = Zip $f 'ppt/slides/slide1.xml'; $res.groupSz = [int](([regex]::Matches($x, 'sz="(\d+)"') | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1)); $res.groupFmt = ($x -match 'b="1"') -and ($x -match 'i="1"') -and ($x -match 'u="sng"') -and ($x -match 'C00000')
     Shot 'C-gruppo'; Stop-App
 } catch { $res.error = $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber } finally { Stop-App }
 $res | ConvertTo-Json -Compress
