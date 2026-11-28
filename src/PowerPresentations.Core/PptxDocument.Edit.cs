@@ -85,6 +85,7 @@ public sealed partial class PptxDocument
             if (pr.OpenXmlPart is ChartPart or DiagramDataPart or DiagramLayoutDefinitionPart or DiagramStylePart or DiagramColorsPart or DiagramPersistLayoutPart) CloneInto(np, pr.OpenXmlPart, pr.RelationshipId);
             else np.AddPart(pr.OpenXmlPart, pr.RelationshipId);
         }
+        foreach (var c in np.Slide!.Descendants<DocumentFormat.OpenXml.Office2010.PowerPoint.CreationId>()) c.Val = (uint)Random.Shared.NextInt64(1, uint.MaxValue);   // id di creazione unico: i commenti moderni puntano alla slide con questo
         DropCommentRel(np);   // la copia non ha commenti: via il riferimento alla part che non c'è
         foreach (var h in src.HyperlinkRelationships) np.AddHyperlinkRelationship(h.Uri, h.IsExternal, h.Id);
         foreach (var x in src.ExternalRelationships) np.AddExternalRelationship(x.RelationshipType, x.Uri, x.Id);
@@ -452,6 +453,14 @@ public sealed partial class PptxDocument
                 {
                     pc.ShapeProperties ??= new P.ShapeProperties();
                     var xf = pc.ShapeProperties.Transform2D ?? (pc.ShapeProperties.Transform2D = new A.Transform2D());
+                    xf.Offset = off; xf.Extents = ext; break;
+                }
+            case P.GroupShape g:
+                {
+                    // ci si muove/ridimensiona cambiando off/ext: chOff/chExt restano, i figli seguono con la loro scala
+                    g.GroupShapeProperties ??= new P.GroupShapeProperties();
+                    var xf = g.GroupShapeProperties.TransformGroup ??= new A.TransformGroup();
+                    if (xf.ChildOffset == null && xf.Offset != null && xf.Extents != null) { xf.ChildOffset = new A.ChildOffset { X = xf.Offset.X, Y = xf.Offset.Y }; xf.ChildExtents = new A.ChildExtents { Cx = xf.Extents.Cx, Cy = xf.Extents.Cy }; }
                     xf.Offset = off; xf.Extents = ext; break;
                 }
             case P.ConnectionShape c:

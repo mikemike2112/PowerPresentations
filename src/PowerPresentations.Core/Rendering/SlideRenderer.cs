@@ -212,6 +212,7 @@ public sealed partial class SlideRenderer
                         double kx = chw > 0 ? cx / chw : 1, ky = chh > 0 ? cy / chh : 1;
                         // ponytail: la rotazione/ribaltamento del gruppo non è applicata ai figli
                         var nx = new Xf(kx * xf.Sx, ky * xf.Sy, (ox - chx * kx) * xf.Sx + xf.Tx, (oy - chy * ky) * xf.Sy + xf.Ty);
+                        if (top) st.Dl.Hits.Add((IdOf(e), new RectD(Emu(ox * xf.Sx + xf.Tx), Emu(oy * xf.Sy + xf.Ty), Emu(cx * xf.Sx), Emu(cy * xf.Sy)), false));   // il gruppo si seleziona e si sposta come blocco
                         DrawTree(st, e, nx, slideLevel, false);
                         break;
                     }
@@ -303,7 +304,7 @@ public sealed partial class SlideRenderer
 
         // testo
         var tb = sp.Element(Ns.P + "txBody");
-        if (top && slideLevel) st.Dl.Hits.Add((id, box, !isLine));   // un connettore non ha testo: il doppio clic non deve aprire la modifica
+        if (top && slideLevel) { st.Dl.Hits.Add((id, box, !isLine)); if (rot != 0) st.Dl.HitRot[id] = rot; }   // un connettore non ha testo: il doppio clic non deve aprire la modifica
         if (tb == null) return;
         if (style?.Element(Ns.A + "fontRef") is { } fo) fontClr = st.Cc.Resolve(fo.Elements().FirstOrDefault());
         DrawText(st, tb, chain, ph, box, rot, fontClr, id);
@@ -350,7 +351,7 @@ public sealed partial class SlideRenderer
         var bf = pic.Element(Ns.P + "blipFill"); if (bf != null) AddImage(st, bf, b.Value, rot, fh, fv, id);
         var stroke = ResolveLine(st, new[] { pic.Element(Ns.P + "spPr")?.Element(Ns.A + "ln") }, pic.Element(Ns.P + "style"));
         if (stroke != null) Add(st, new PathItem(Geometry.Place(Geometry.Preset("rect", b.Value.W, b.Value.H, _ => null), b.Value.X, b.Value.Y, b.Value.W, b.Value.H, rot, fh, fv), null, stroke), id);
-        if (top) st.Dl.Hits.Add((id, b.Value, false));
+        if (top) { st.Dl.Hits.Add((id, b.Value, false)); if (rot != 0) st.Dl.HitRot[id] = rot; }
     }
 
     void DrawFrame(St st, XElement gf, Xf xf, bool top)

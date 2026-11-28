@@ -39,6 +39,25 @@ public sealed class DisplayList
     public Dictionary<int, (double Scale, double Reduction)> Fits { get; } = new();
     /// <summary>Riquadri delle forme di primo livello della slide (per selezione e modifica): id → rettangolo.</summary>
     public List<(int Id, RectD Box, bool HasText)> Hits { get; } = new();
+    /// <summary>Rotazione in gradi delle forme di Hits che sono ruotate (id → gradi, orari).</summary>
+    public Dictionary<int, double> HitRot { get; } = new();
+
+    /// <summary>Forma più in alto sotto il punto (coordinate slide, in punti), con tolleranza; il punto è portato nel sistema della forma ruotata. Id 0 se nessuna. Il ribaltamento non cambia l'area di un rettangolo.</summary>
+    public (int Id, RectD Box, bool HasText) HitAt(double x, double y, double tol = 0)
+    {
+        for (int i = Hits.Count - 1; i >= 0; i--)
+        {
+            var h = Hits[i]; double px = x, py = y;
+            if (HitRot.TryGetValue(h.Id, out var r) && r != 0)
+            {
+                double cx = h.Box.X + h.Box.W / 2, cy = h.Box.Y + h.Box.H / 2, a = -r * Math.PI / 180, dx = x - cx, dy = y - cy;
+                px = cx + dx * Math.Cos(a) - dy * Math.Sin(a); py = cy + dx * Math.Sin(a) + dy * Math.Cos(a);
+            }
+            if (px >= h.Box.X - tol && px <= h.Box.X + h.Box.W + tol && py >= h.Box.Y - tol && py <= h.Box.Y + h.Box.H + tol) return h;
+        }
+        return default;
+    }
+
     /// <summary>Celle delle tabelle (per modificarle dalla UI): cornice, riga, colonna, riquadro.</summary>
     public List<(int FrameId, int Row, int Col, RectD Box)> TableCells { get; } = new();
 }

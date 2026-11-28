@@ -46,6 +46,37 @@ public class RendererTests
     }
 
     [Fact]
+    public void HitAt_RotatedShape_UsesTheRotatedArea()
+    {
+        var dl = Render("shape-rotation-flip.pptx");
+        var (id, r) = dl.HitRot.Where(kv => Math.Abs(Math.Sin(kv.Value * Math.PI / 180)) > 0.3).Select(kv => (kv.Key, kv.Value)).First();
+        var box = dl.Hits.First(h => h.Id == id).Box; double a = r * Math.PI / 180;
+        double cx = box.X + box.W / 2, cy = box.Y + box.H / 2, half = Math.Max(box.W, box.H) / 2 - 1;
+        bool wide = box.W >= box.H; double ux = wide ? Math.Cos(a) : -Math.Sin(a), uy = wide ? Math.Sin(a) : Math.Cos(a);   // lungo l'asse lungo della forma ruotata
+        Assert.Equal(id, dl.HitAt(cx + ux * half, cy + uy * half).Id);   // dentro la forma ruotata: prima si usava il riquadro non ruotato
+    }
+
+    [Fact]
+    public void Group_IsHitTarget_AndMovesAsBlock_FileValid()
+    {
+        var src = Env.CorpusPath("group-shapes.pptx"); var dst = Path.Combine(Env.Work, "group-move.pptx");
+        using (var d = PptxDocument.Open(src))
+        {
+            var dl = new SlideRenderer(d).Render(0);
+            var g = dl.Hits.FirstOrDefault(h => d.ShapeLabel(0, h.Id).StartsWith("Gruppo") || d.ShapeLabel(0, h.Id).StartsWith("Group")); Assert.NotEqual(0, g.Id);
+            var before = dl.Items.OfType<PathItem>().Select(p => p.Segs[0].X1).ToList();
+            d.SetShapeBox(0, g.Id, g.Box.X + 50, g.Box.Y + 30, g.Box.W, g.Box.H);
+            var dl2 = new SlideRenderer(d).Render(0);
+            Assert.Equal(g.Box.X + 50, dl2.Hits.First(h => h.Id == g.Id).Box.X, 1);
+            var after = dl2.Items.OfType<PathItem>().Select(p => p.Segs[0].X1).ToList();
+            Assert.Equal(before.Count, after.Count); Assert.Contains(before.Zip(after), z => Math.Abs(z.Second - z.First - 50) < 0.5);   // i figli seguono il gruppo
+            d.SaveAs(dst);
+        }
+        Assert.Empty(RoundTripTests.NewErrors(src, dst));
+        using var r = PptxDocument.Open(dst); new SlideRenderer(r).Render(0);
+    }
+
+    [Fact]
     public void Connectors_AreHitTargets_ButNotTextTargets()
     {
         var dl = Render("connectors-lines.pptx");

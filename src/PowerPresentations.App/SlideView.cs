@@ -59,7 +59,7 @@ public sealed class SlideView : FrameworkElement
     };
 
     /// <summary>Forma più in alto sotto il punto; 4 px di tolleranza, così si selezionano anche linee e forme di spessore 0.</summary>
-    (int Id, RectD Box, bool HasText) HitAt(Point pt) { double t = 4 / _k; return _dl!.Hits.LastOrDefault(h => pt.X >= h.Box.X - t && pt.X <= h.Box.X + h.Box.W + t && pt.Y >= h.Box.Y - t && pt.Y <= h.Box.Y + h.Box.H + t); }
+    (int Id, RectD Box, bool HasText) HitAt(Point pt) => _dl!.HitAt(pt.X, pt.Y, 4 / _k);
 
     protected override void OnRender(DrawingContext dc)
     {

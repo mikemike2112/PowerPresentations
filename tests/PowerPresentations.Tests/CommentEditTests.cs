@@ -60,6 +60,16 @@ public class CommentEditTests
     }
 
     [Fact]
+    public void DuplicateSlide_GetsItsOwnCreationId()
+    {
+        using var d = PptxDocument.Open(Env.CorpusPath("comments.pptx"));
+        uint Id(int i) => d.Slides[i].Slide!.Descendants<DocumentFormat.OpenXml.Office2010.PowerPoint.CreationId>().Select(c => c.Val!.Value).FirstOrDefault();
+        Assert.NotEqual(0u, Id(0));
+        int dup = d.DuplicateSlide(0);
+        Assert.NotEqual(Id(0), Id(dup));   // prima: stesso id → un commento aggiunto alla copia poteva puntare all'originale
+    }
+
+    [Fact]
     public void Modern_AppCreated_EditKeepsAuthorDateAndOthers_DeleteLastRemovesPartAndRelation()
     {
         using var d = PptxDocument.New();
