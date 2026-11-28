@@ -46,6 +46,13 @@ public class RendererTests
     }
 
     [Fact]
+    public void Connectors_AreHitTargets_ButNotTextTargets()
+    {
+        var dl = Render("connectors-lines.pptx");
+        Assert.NotEmpty(dl.Hits); Assert.Contains(dl.Hits, h => !h.HasText);   // prima: ogni forma, connettori compresi, risultava "con testo" → doppio clic = KeyNotFound
+    }
+
+    [Fact]
     public void Gradient_NonNumericPos_DoesNotThrow()
     {
         using var d = PptxDocument.New();

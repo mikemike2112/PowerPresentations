@@ -303,7 +303,7 @@ public sealed partial class SlideRenderer
 
         // testo
         var tb = sp.Element(Ns.P + "txBody");
-        if (top && slideLevel) st.Dl.Hits.Add((id, box, true));
+        if (top && slideLevel) st.Dl.Hits.Add((id, box, !isLine));   // un connettore non ha testo: il doppio clic non deve aprire la modifica
         if (tb == null) return;
         if (style?.Element(Ns.A + "fontRef") is { } fo) fontClr = st.Cc.Resolve(fo.Elements().FirstOrDefault());
         DrawText(st, tb, chain, ph, box, rot, fontClr, id);

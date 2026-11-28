@@ -11,6 +11,18 @@ public class TextCommandTests
     static int FirstText(PptxDocument d, int s) => new SlideRenderer(d).Render(s).Hits.First(h => h.HasText).Id;
 
     [Fact]
+    public void SetFormat_Color_ReplacesGradientFill_NoDoubleFill()
+    {
+        using var d = PptxDocument.New();
+        int id = d.AddTextBox(0, 20, 20, 200, 40, "x");
+        var rp = d.TextBodies(0, id)[0].Descendants<A.Run>().First().RunProperties ??= new A.RunProperties();
+        rp.InsertAt(new A.NoFill(), 0);
+        d.SetFormat(0, id, colorHex: "FF0000");
+        Assert.Single(rp.ChildElements.Where(c => c is A.NoFill or A.SolidFill or A.GradientFill));
+        Assert.Equal("FF0000", rp.GetFirstChild<A.SolidFill>()!.GetFirstChild<A.RgbColorModelHex>()!.Val!.Value);
+    }
+
+    [Fact]
     public void PasteShapes_MalformedClipXml_ThrowsFormatException_NotXmlException()
     {
         using var d = PptxDocument.New();

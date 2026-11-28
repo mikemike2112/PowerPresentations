@@ -12,6 +12,67 @@ public class EditTests
     static string Out(string n) => Path.Combine(Env.Work, n + ".pptx");
     static int FirstText(PptxDocument d, int s) => new SlideRenderer(d).Render(s).Hits.First(h => h.HasText).Id;
 
+    [Theory, MemberData(nameof(Env.CorpusFiles), MemberType = typeof(Env))]
+    public void SlideOps_DuplicateMoveDelete_OnEveryCorpusFile_StaysValidAndReopens(string name)
+    {
+        var src = Env.CorpusPath(name); var dst = Out("ops-" + name);
+        int n;
+        using (var d = PptxDocument.Open(src))
+        {
+            n = d.Slides.Count;
+            for (int i = n - 1; i >= 0; i--) d.DuplicateSlide(i);   // ogni slide ha ora una copia subito dopo
+            Assert.Equal(2 * n, d.Slides.Count);
+            d.MoveSlide(0, d.Slides.Count - 1); d.DeleteSlide(0);
+            d.SaveAs(dst);
+        }
+        Assert.Empty(RoundTripTests.NewErrors(src, dst));
+        using var r = PptxDocument.Open(dst);
+        Assert.Equal(2 * n - 1, r.Slides.Count);
+        foreach (var sl in r.Slides) Assert.NotNull(sl.SlideLayoutPart);
+        var rd = new SlideRenderer(r); for (int i = 0; i < r.Slides.Count; i++) rd.Render(i);   // tutte le slide si disegnano
+    }
+
+    [Theory, MemberData(nameof(Env.CorpusFiles), MemberType = typeof(Env))]
+    public void EditOneShape_LeavesEveryOtherPart_Untouched(string name)
+    {
+        var src = Env.CorpusPath(name); var dst = Out("one-" + name);
+        string slidePart;
+        using (var d = PptxDocument.Open(src))
+        {
+            var dl = new SlideRenderer(d).Render(0); var hit = dl.Hits.FirstOrDefault(h => h.HasText && !dl.TableCells.Any(c => c.FrameId == h.Id)); if (hit.Id == 0) return;   // nessun testo da modificare
+            slidePart = d.Slides[0].Uri.OriginalString.TrimStart('/');
+            d.SetShapeText(0, hit.Id, "modificato"); d.SaveAs(dst);
+        }
+        // grafici, SmartArt, media, OLE, animazioni delle altre part e le relazioni: identici byte per byte / XML canonico
+        Assert.DoesNotContain(PackageCompare.Diff(src, dst), x => !x.Contains(slidePart) && !x.Contains("docProps/") && !x.Contains("[Content_Types]"));
+        Assert.Empty(RoundTripTests.NewErrors(src, dst));
+    }
+
+    [Fact]
+    public void DeleteShape_DropsItsAnimations_KeepsOthers_Valid()
+    {
+        var src = Env.CorpusPath("animations.pptx"); var dst = Out("del-anim");
+        using (var d = PptxDocument.Open(src)) { d.DeleteShape(0, 2); d.SaveAs(dst); }
+        var x = new StreamReader(ZipFile.OpenRead(dst).GetEntry("ppt/slides/slide1.xml")!.Open()).ReadToEnd();
+        Assert.DoesNotContain("spid=\"2\"", x); Assert.Contains("spid=\"3\"", x);   // prima: riferimenti a una forma che non c'è (PowerPoint chiede di riparare)
+        Assert.Empty(RoundTripTests.NewErrors(src, dst));
+        var dst2 = Out("del-anim-all");
+        using (var d = PptxDocument.Open(dst)) { d.DeleteShape(0, 3); d.SaveAs(dst2); }
+        Assert.DoesNotContain("<p:timing", new StreamReader(ZipFile.OpenRead(dst2).GetEntry("ppt/slides/slide1.xml")!.Open()).ReadToEnd());
+        Assert.Empty(RoundTripTests.NewErrors(src, dst2));
+    }
+
+    [Fact]
+    public void SetShapeBox_Connector_MovesIt()
+    {
+        using var d = PptxDocument.New();
+        var clip = new ShapeClip(); clip.Shapes.Add("<p:cxnSp xmlns:p=QQhttp://schemas.openxmlformats.org/presentationml/2006/mainQQ xmlns:a=QQhttp://schemas.openxmlformats.org/drawingml/2006/mainQQ><p:nvCxnSpPr><p:cNvPr id=QQ2QQ name=QQLineaQQ/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x=QQ0QQ y=QQ0QQ/><a:ext cx=QQ1270000QQ cy=QQ0QQ/></a:xfrm><a:prstGeom prst=QQlineQQ><a:avLst/></a:prstGeom></p:spPr></p:cxnSp>".Replace("QQ", "\""));
+        int id = d.PasteShapes(0, clip)[0];
+        d.SetShapeBox(0, id, 50, 60, 100, 0);
+        var b = new SlideRenderer(d).Render(0).Hits.First(h => h.Id == id).Box;
+        Assert.Equal(50, b.X, 1); Assert.Equal(60, b.Y, 1); Assert.Equal(100, b.W, 1);
+    }
+
     [Fact]
     public void Reorder_TouchesOnlySldIdLst_PartsRelationsNotesAndCommentsKept()
     {

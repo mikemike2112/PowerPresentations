@@ -58,6 +58,9 @@ public sealed class SlideView : FrameworkElement
         r.BottomRight, new Point(r.X + r.Width / 2, r.Bottom), r.BottomLeft, new Point(r.X, r.Y + r.Height / 2)
     };
 
+    /// <summary>Forma più in alto sotto il punto; 4 px di tolleranza, così si selezionano anche linee e forme di spessore 0.</summary>
+    (int Id, RectD Box, bool HasText) HitAt(Point pt) { double t = 4 / _k; return _dl!.Hits.LastOrDefault(h => pt.X >= h.Box.X - t && pt.X <= h.Box.X + h.Box.W + t && pt.Y >= h.Box.Y - t && pt.Y <= h.Box.Y + h.Box.H + t); }
+
     protected override void OnRender(DrawingContext dc)
     {
         dc.DrawRectangle((Brush)Application.Current.Resources["CanvasBrush"], null, new Rect(0, 0, ActualWidth, ActualHeight));
@@ -124,7 +127,7 @@ public sealed class SlideView : FrameworkElement
             for (int i = 0; i < hs.Length; i++)
                 if ((hs[i] - p).Length <= 8) { _handle = i; _dragId = _sel; _start = pt; _startBox = _liveBox = sb; CaptureMouse(); return; }
         }
-        var hit = _dl.Hits.LastOrDefault(h => pt.X >= h.Box.X && pt.X <= h.Box.X + h.Box.W && pt.Y >= h.Box.Y && pt.Y <= h.Box.Y + h.Box.H);
+        var hit = HitAt(pt);
         if (hit.Id != 0 && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
             // Ctrl+clic: aggiunge o toglie la forma dalla selezione (nessun trascinamento con più forme)
@@ -146,7 +149,7 @@ public sealed class SlideView : FrameworkElement
         Focus();
         if (_dl == null) return;
         Layout_(); var p = e.GetPosition(this); var pt = new Point((p.X - _ox) / _k, (p.Y - _oy) / _k);
-        var hit = _dl.Hits.LastOrDefault(h => pt.X >= h.Box.X && pt.X <= h.Box.X + h.Box.W && pt.Y >= h.Box.Y && pt.Y <= h.Box.Y + h.Box.H);
+        var hit = HitAt(pt);
         if (!SelectedIds.Contains(hit.Id)) { _multi.Clear(); _sel = hit.Id; Selected?.Invoke(_sel); InvalidateVisual(); }
     }
 
@@ -166,8 +169,8 @@ public sealed class SlideView : FrameworkElement
             bool left = _handle is 0 or 6 or 7, right = _handle is 2 or 3 or 4, top = _handle is 0 or 1 or 2, bottom = _handle is 4 or 5 or 6;
             if (left) { x += dx; w -= dx; } if (right) w += dx;
             if (top) { y += dy; h -= dy; } if (bottom) h += dy;
-            if (w < 10) { if (left) x -= 10 - w; w = 10; }
-            if (h < 10) { if (top) y -= 10 - h; h = 10; }
+            if ((left || right) && w < 10) { if (left) x -= 10 - w; w = 10; }   // solo l'asse trascinato: una linea piatta non diventa alta 10
+            if ((top || bottom) && h < 10) { if (top) y -= 10 - h; h = 10; }
         }
         _liveBox = new RectD(x, y, w, h);
         InvalidateVisual();

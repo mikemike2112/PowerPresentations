@@ -262,7 +262,7 @@ public sealed partial class PptxDocument
             if (sizePt != null) rp.SetAttribute(new OpenXmlAttribute("sz", "", ((int)Math.Round(sizePt.Value * 100)).ToString()));
             if (colorHex != null)
             {
-                foreach (var f in rp.Elements<A.SolidFill>().ToList()) f.Remove();
+                foreach (var f in rp.ChildElements.Where(c => FillTypes.Contains(c.GetType())).ToList()) f.Remove();   // anche gradiente/nessun riempimento: due riempimenti non sono validi
                 var fill = new A.SolidFill(new A.RgbColorModelHex { Val = colorHex });
                 var ln = rp.GetFirstChild<A.Outline>();
                 if (ln != null) ln.InsertAfterSelf(fill); else rp.InsertAt(fill, 0);
@@ -405,7 +405,32 @@ public sealed partial class PptxDocument
     {
         var sp = Slide(slide);
         var el = sp.Slide!.CommonSlideData!.ShapeTree!.Elements().FirstOrDefault(e => e.Descendants<P.NonVisualDrawingProperties>().FirstOrDefault()?.Id?.Value == (uint)id);
-        el?.Remove(); Dirty = true;
+        if (el == null) return;
+        el.Remove(); Dirty = true;
+        DropAnimationsOf(sp, id);
+    }
+
+    /// <summary>Togli le animazioni che puntano alla forma eliminata (PowerPoint chiede di riparare il file se spTgt/bldP puntano a un id che non c'è).</summary>
+    static void DropAnimationsOf(SlidePart sp, int id)
+    {
+        var timing = sp.Slide!.GetFirstChild<P.Timing>(); if (timing == null) return;
+        string sid = id.ToString();
+        foreach (var t in timing.Descendants<P.ShapeTarget>().Where(t => t.ShapeId?.Value == sid).ToList())
+        {
+            if (t.Parent == null) continue;   // già tolto insieme a un altro nodo
+            var effect = t.Ancestors<P.CommonTimeNode>().FirstOrDefault(c => c.PresetId != null);
+            var par = effect?.Parent as P.ParallelTimeNode;
+            if (par?.Parent == null) continue;   // effetto già tolto
+            var up = par.Parent; par.Remove();
+            while (up != null)   // contenitori rimasti vuoti
+            {
+                if (up is P.ChildTimeNodeList { HasChildren: false } && up.Parent is P.CommonTimeNode { Parent: P.ParallelTimeNode pp } && pp.Parent is P.ChildTimeNodeList)
+                { var next = pp.Parent; pp.Remove(); up = next; }
+                else break;
+            }
+        }
+        foreach (var b in timing.Descendants<P.BuildParagraph>().Where(b => b.ShapeId?.Value == sid).ToList()) b.Remove();
+        if (!timing.Descendants<P.ShapeTarget>().Any()) timing.Remove();   // nessuna animazione rimasta
     }
 
     /// <summary>Sposta/ridimensiona (punti). Se la forma eredita la posizione da un segnaposto, crea l'xfrm esplicito.</summary>
@@ -425,7 +450,14 @@ public sealed partial class PptxDocument
                 }
             case P.Picture pc:
                 {
-                    var xf = pc.ShapeProperties!.Transform2D ?? (pc.ShapeProperties.Transform2D = new A.Transform2D());
+                    pc.ShapeProperties ??= new P.ShapeProperties();
+                    var xf = pc.ShapeProperties.Transform2D ?? (pc.ShapeProperties.Transform2D = new A.Transform2D());
+                    xf.Offset = off; xf.Extents = ext; break;
+                }
+            case P.ConnectionShape c:
+                {
+                    c.ShapeProperties ??= new P.ShapeProperties();
+                    var xf = c.ShapeProperties.Transform2D ?? (c.ShapeProperties.Transform2D = new A.Transform2D());
                     xf.Offset = off; xf.Extents = ext; break;
                 }
             case P.GraphicFrame g:
