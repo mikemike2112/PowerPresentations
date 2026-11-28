@@ -431,6 +431,7 @@ public class NoteLayoutTests
     {
         var l = NoteLayout.Wrap("uno due tre\nquattro", 80, M);   // 8 caratteri per riga
         Assert.Equal(new[] { "uno due", "tre", "quattro" }, l);
+        Assert.Equal(new[] { "ab", "cdefgh", "ij" }, NoteLayout.Wrap("ab cdefghij", 60, M));   // parola più larga della riga: spezzata
         Assert.Equal(new[] { "a", "", "b" }, NoteLayout.Wrap("a\r\n\r\nb", 80, M));
     }
 

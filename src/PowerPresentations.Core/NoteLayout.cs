@@ -3,7 +3,7 @@ namespace PowerPresentations.Core;
 /// <summary>A capo e paginazione delle note per PDF e stampa (la misura del testo la dà il chiamante).</summary>
 public static class NoteLayout
 {
-    /// <summary>Spezza il testo in righe larghe al massimo `width` (a capo sulle parole; \n e \v iniziano una riga nuova). ponytail: una parola più larga della riga non si spezza → spezzarla a caratteri.</summary>
+    /// <summary>Spezza il testo in righe larghe al massimo `width` (a capo sulle parole; \n e \v iniziano una riga nuova). Una parola più larga della riga si spezza a caratteri.</summary>
     public static List<string> Wrap(string text, double width, Func<string, double> measure)
     {
         var lines = new List<string>();
@@ -12,6 +12,12 @@ public static class NoteLayout
             var cur = "";
             foreach (var word in para.Split(' '))
             {
+                if (measure(word) > width)
+                {
+                    if (cur.Length > 0) { lines.Add(cur); cur = ""; }
+                    foreach (var ch in word) { if (cur.Length > 0 && measure(cur + ch) > width) { lines.Add(cur); cur = ""; } cur += ch; }
+                    continue;
+                }
                 var t = cur.Length == 0 ? word : cur + " " + word;
                 if (cur.Length > 0 && measure(t) > width) { lines.Add(cur); cur = word; } else cur = t;
             }
