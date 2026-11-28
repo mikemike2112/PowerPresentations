@@ -40,6 +40,8 @@ public sealed class SlideView : FrameworkElement
 
     public SlideView() { Focusable = true; ClipToBounds = true; }
 
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new System.Windows.Automation.Peers.FrameworkElementAutomationPeer(this);   // l'area della slide è visibile a UI Automation (rettangolo per i test con input reale)
+
     void Layout_()
     {
         if (_dl == null) return;

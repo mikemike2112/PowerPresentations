@@ -211,8 +211,14 @@ public sealed class ComEditFixture
         });
         Edit("transitions.pptx", "timing", d => { d.SetAdvanceTime(0, 2500); d.SetAdvanceTime(1, 4000); d.SetTransition(1, "fade", null, "fast"); });
         Edit("mixed-realistic-1.pptx", "cshow", d => { d.SetCustomShow("Breve", new[] { 2, 0 }); d.SetCustomShow("Tutto", new[] { 0, 1, 2 }); });
+        Edit("animations.pptx", "delanim", d => d.DeleteShape(0, 2));
+        Edit("group-shapes.pptx", "groupmove", d => { var g = d.ShapeIds(0).First(i => d.ShapeLabel(0, i).StartsWith("Gruppo") || d.ShapeLabel(0, i).StartsWith("Group")); var b = new SlideRenderer(d).Render(0).Hits.First(h => h.Id == g).Box; d.SetShapeBox(0, g, b.X + 40, b.Y + 25, b.W, b.H); });
+        Edit("group-shapes.pptx", "groupfmt", d => { var g = d.ShapeIds(0).First(i => d.ShapeLabel(0, i).StartsWith("Gruppo") || d.ShapeLabel(0, i).StartsWith("Group")); var k = d.GroupChildIds(0, g).First(c => d.TextBodies(0, c).Count > 0); d.SetShapeText(0, k, "nel gruppo"); d.SetFormat(0, g, bold: true, italic: true, underline: true, sizePt: 24, colorHex: "FF0000"); d.SetAlignment(0, g, "ctr"); });
+        Edit("textbox-basic.pptx", "gradcolor", d => { int id = FirstText(d, 0); var rp = d.TextBodies(0, id)[0].Descendants<DocumentFormat.OpenXml.Drawing.Run>().First().RunProperties ??= new DocumentFormat.OpenXml.Drawing.RunProperties(); rp.InsertAt(new DocumentFormat.OpenXml.Drawing.GradientFill("<a:gradFill xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst></a:gradFill>"), 0); d.SetFormat(0, id, colorHex: "00AA00"); });
+        Edit("connectors-lines.pptx", "linebox", d => { var dl = new SlideRenderer(d).Render(0); var h = dl.Hits.First(x => !x.HasText); d.SetShapeBox(0, h.Id, h.Box.X + 20, h.Box.Y + 20, h.Box.W, h.Box.H); });
+        Edit("textbox-basic.pptx", "linebreak", d => { int id = FirstText(d, 0); d.SetShapeText(0, id, "riga unoriga due"); });
         using (var d = PptxDocument.New()) { d.SetShapeText(0, FirstText(d, 0), "Da modello"); d.SaveAs(P("new")); }
-        R = ComRunner.Inspect(new[] { "text", "reorder", "addslide", "delslide", "notes", "transition", "objects", "duplicate", "unhide", "editnotes", "cell", "new", "dupchart", "dupchart2", "pastepic", "pastechart", "bulletnum", "bulletdot", "transall", "hlink", "replace", "copyfmt", "comment", "commentold", "cmedit", "cmcorpus", "cmempty", "cmdup", "hf", "showset", "media", "timing", "cshow" }.Select(P));
+        R = ComRunner.Inspect(new[] { "text", "reorder", "addslide", "delslide", "notes", "transition", "objects", "duplicate", "unhide", "editnotes", "cell", "new", "dupchart", "dupchart2", "pastepic", "pastechart", "bulletnum", "bulletdot", "transall", "hlink", "replace", "copyfmt", "comment", "commentold", "cmedit", "cmcorpus", "cmempty", "cmdup", "hf", "showset", "media", "timing", "cshow", "delanim", "groupmove", "groupfmt", "gradcolor", "linebox", "linebreak" }.Select(P));
     }
 }
 
@@ -248,6 +254,10 @@ public class OfficeEditTests : IClassFixture<ComEditFixture>
         r = Get("dupchart"); Assert.Equal(2, ComRunner.Content(r).GetProperty("slideCount").GetInt32()); Assert.Contains("Grafico prova", Txt0(r, 0));
     }
     static string Txt0(JsonElement r, int slide) => string.Join("|", ComRunner.Slide(r, slide).GetProperty("shapes").EnumerateArray().Select(s => s.GetProperty("name").GetString()));
+    [Theory]
+    [InlineData("delanim")] [InlineData("groupmove")] [InlineData("groupfmt")] [InlineData("gradcolor")] [InlineData("linebox")] [InlineData("linebreak")] [InlineData("cmdup")]
+    public void Session_Edits_OpenInOffice_WithoutRepair(string n) => Get(n);
+
     [Fact] public void Notes_CreatedByClone_ReadByOffice() => Assert.Equal("Nota scritta dal clone", ComRunner.Slide(Get("notes"), 0).GetProperty("notes").GetString());
     [Fact] public void Notes_EditedByClone_ReadByOffice_OtherNotesIntact()
     {

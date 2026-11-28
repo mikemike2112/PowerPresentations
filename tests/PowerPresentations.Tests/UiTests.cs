@@ -176,6 +176,7 @@ public class UiTests : IClassFixture<UiLockFixture>
         foreach (var k in new[] { "Griglia", "Righello" }) { Assert.True(r.GetProperty(k + "-enabled").GetBoolean()); Assert.True(r.GetProperty(k + "-on").GetBoolean()); }
         using (var d = Core.PptxDocument.Open(Path.Combine(work, "trans.pptx"))) for (int i = 0; i < d.Slides.Count; i++) Assert.Equal("fade", d.GetTransition(i).Kind);   // Applica a tutte
         Assert.True(r.GetProperty("videoEnabled").GetBoolean());
+        Assert.False(r.GetProperty("iconsPresent").GetBoolean()); Assert.False(r.GetProperty("registraPresent").GetBoolean());   // Icone e Registra tolti dal ribbon
     }
 
     [Fact]
@@ -206,4 +207,53 @@ public class UiTests : IClassFixture<UiLockFixture>
     }
 
     static IReadOnlyList<Core.CommentInfo> PptxComments(string f) { using var d = Core.PptxDocument.Open(f); return d.GetComments(0); }
+
+    static void BuildSession(string work)
+    {
+        // senza diapositive: stesso file con l'elenco delle slide vuoto
+        var nosl = Path.Combine(work, "nosl.pptx"); File.Copy(Env.CorpusPath("title-slide.pptx"), nosl, true);
+        using (var z = System.IO.Compression.ZipFile.Open(nosl, System.IO.Compression.ZipArchiveMode.Update))
+        {
+            var e = z.GetEntry("ppt/presentation.xml")!; string x; using (var r = new StreamReader(e.Open())) x = r.ReadToEnd(); e.Delete();
+            using var w = new StreamWriter(z.CreateEntry("ppt/presentation.xml").Open(), new System.Text.UTF8Encoding(false)); w.Write(System.Text.RegularExpressions.Regex.Replace(x, "<p:sldId [^>]*/>", ""));
+        }
+        object P(double x, double y) => new { x, y };
+        using (var d = Core.PptxDocument.Open(Env.CorpusPath("title-slide.pptx")))
+        {
+            var (sw, sh) = d.SlideSize;
+            int rot = d.AddShape(0, "rect", 150, 200, 300, 40);
+            d.Slides[0].Slide!.Descendants<DocumentFormat.OpenXml.Presentation.Shape>().First(q => q.NonVisualShapeProperties!.NonVisualDrawingProperties!.Id!.Value == (uint)rot).ShapeProperties!.Transform2D!.Rotation = 2700000;   // 45 gradi
+            var clip = new Core.ShapeClip(); clip.Shapes.Add("<p:cxnSp xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><p:nvCxnSpPr><p:cNvPr id=\"2\" name=\"Linea\"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x=\"1270000\" y=\"4064000\"/><a:ext cx=\"2540000\" cy=\"0\"/></a:xfrm><a:prstGeom prst=\"line\"><a:avLst/></a:prstGeom><a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln></p:spPr></p:cxnSp>");
+            int line = d.PasteShapes(0, clip)[0];
+            int tb = d.AddTextBox(0, 500, 100, 200, 50, "x"); d.SetShapeText(0, tb, "riga unoriga due");
+            d.SaveAs(Path.Combine(work, "s1.pptx"));
+            var lb = new Core.Rendering.SlideRenderer(d).Render(0).Hits.First(h => h.Id == line).Box; var tbb = new Core.Rendering.SlideRenderer(d).Render(0).Hits.First(h => h.Id == tb).Box;
+            using var g = Core.PptxDocument.Open(Env.CorpusPath("group-shapes.pptx"));
+            int gid = g.ShapeIds(0).First(i => g.ShapeLabel(0, i).StartsWith("Gruppo") || g.ShapeLabel(0, i).StartsWith("Group"));
+            g.SetShapeText(0, g.GroupChildIds(0, gid).First(c => g.TextBodies(0, c).Count > 0), "nel gruppo");
+            g.SaveAs(Path.Combine(work, "g.pptx"));
+            var gb = new Core.Rendering.SlideRenderer(g).Render(0).Hits.First(h => h.Id == gid).Box; var (gw, gh) = g.SlideSize;
+            File.WriteAllText(Path.Combine(work, "layout.json"), JsonSerializer.Serialize(new { w = sw, h = sh, rotId = rot, lineId = line, tbId = tb,
+                rotAlong = P(300 + 100 * Math.Cos(Math.PI / 4), 220 + 100 * Math.Sin(Math.PI / 4)), rotAcross = P(400, 220),
+                line = new { x = lb.X, y = lb.Y, w = lb.W }, text = new { x = tbb.X, y = tbb.Y, h = tbb.H }, group = new { cx = gb.X + gb.W / 2, cy = gb.Y + gb.H / 2 }, gw, gh }));
+        }
+    }
+
+    [Fact]
+    public void RealInput_Session_NoSlides_RotatedHit_ThinLine_SoftBreak_Undo_Group()
+    {
+        var work = Directory.CreateDirectory(Path.Combine(Env.Work, "ui-session")).FullName; var shots = Directory.CreateDirectory(Path.Combine(work, "shots")).FullName;
+        BuildSession(work);
+        var json = Run("ui-session.ps1", $"-Work \"{work}\" -Shots \"{shots}\"", 300000).Trim().Split((char)10).Last().Trim();
+        using var d = JsonDocument.Parse(json); var r = d.RootElement;
+        Assert.False(r.TryGetProperty("error", out var err), json + " :: " + err);
+        var lay = JsonDocument.Parse(File.ReadAllText(Path.Combine(work, "layout.json"))).RootElement; int rot = lay.GetProperty("rotId").GetInt32(), line = lay.GetProperty("lineId").GetInt32();
+        Assert.False(r.GetProperty("noSlIcone").GetBoolean()); Assert.False(r.GetProperty("noSlRegistra").GetBoolean());
+        Assert.Contains("non ha diapositive", r.GetProperty("noSlStatusRibbon").GetString()); Assert.True(r.GetProperty("noSlAlive").GetBoolean());   // nessuna eccezione con 0 slide
+        Assert.EndsWith("forma " + rot, r.GetProperty("rotAlong").GetString());                       // clic dentro la forma ruotata
+        Assert.DoesNotContain("forma " + rot, r.GetProperty("rotAcross").GetString());                // clic nel riquadro non ruotato ma fuori dalla forma
+        Assert.EndsWith("forma " + line, r.GetProperty("line").GetString());                          // linea sottile
+        Assert.True(r.GetProperty("lineXml").GetBoolean()); Assert.True(r.GetProperty("textBr").GetBoolean()); Assert.True(r.GetProperty("insertUndo").GetBoolean());
+        Assert.Contains("forma ", r.GetProperty("groupSel").GetString()); Assert.True(r.GetProperty("groupMoved").GetBoolean(), r.GetProperty("groupXs").GetString()); Assert.True(r.GetProperty("groupFmt").GetBoolean());
+    }
 }

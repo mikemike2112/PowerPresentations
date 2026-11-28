@@ -90,7 +90,9 @@ try {
     Press $root 'Transizioni'; Press $root 'Dissolvenza'; Press $root 'Applica a tutte'; Save 'trans.pptx'
     # inerti rimasti
     Press $root 'Inserisci'
-    $res.iconsEnabled = (Find $root 'Icone').Current.IsEnabled
+    $res.iconsPresent = [bool](Find $root 'Icone')   # voce tolta dall'interfaccia
+    Press $root 'Presentazione'; $res.registraPresent = [bool](Find $root 'Registra')
+    Press $root 'Inserisci'
     $res.videoEnabled = (Find $root 'Video').Current.IsEnabled
 } catch { $res.error = $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber } finally { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
 $res | ConvertTo-Json -Compress

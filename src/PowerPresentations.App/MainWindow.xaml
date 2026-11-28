@@ -74,7 +74,7 @@
             </ListBox>
 
             <Grid x:Name="EditArea" Grid.Column="1">
-                <app:SlideView x:Name="View"/>
+                <app:SlideView x:Name="View" AutomationProperties.Name="Area di lavoro"/>
                 <TextBox x:Name="Editor" Visibility="Collapsed" Background="White" Foreground="Black" CaretBrush="Black" AcceptsReturn="True" AcceptsTab="False" HorizontalAlignment="Left" VerticalAlignment="Top"
                          BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" TextWrapping="Wrap" LostFocus="OnEditorLost" PreviewKeyDown="OnEditorKey"/>
             </Grid>
