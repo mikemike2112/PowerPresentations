@@ -38,10 +38,10 @@ public class OfficeGroupTransformTests
         foreach (var it in grp.GetProperty("items").EnumerateArray())
         {
             var nm = it.GetProperty("name").GetString()!; int id = (int)ours.Slides[0].Slide!.Descendants<P.NonVisualDrawingProperties>().First(n => n.Name?.Value == nm).Id!.Value;
-            var pts = dl.Items.OfType<PathItem>().Where(p => p.ShapeId == id).SelectMany(p => p.Segs).Where(s => s.Kind != SegKind.Close).ToList();
-            double ox = (pts.Min(p => p.X1) + pts.Max(p => p.X1)) / 2, oy = (pts.Min(p => p.Y1) + pts.Max(p => p.Y1)) / 2;   // centro del riquadro visivo = centro della forma (rettangolo, ellisse)
+            var pts = dl.Items.OfType<PathItem>().Where(p => p.ShapeId == id).SelectMany(p => p.Segs).Where(s => s.Kind != SegKind.Close).SelectMany(s => s.Kind == SegKind.Cubic ? new[] { (s.X1, s.Y1), (s.X2, s.Y2), (s.X3, s.Y3) } : new[] { (s.X1, s.Y1) }).ToList();   // anche punti di controllo e finali delle curve: l'insieme di un'ellisse è simmetrico rispetto al centro (il solo primo punto no, e ruotata di 30° sfalsa il centro)
+            double ox = (pts.Min(p => p.Item1) + pts.Max(p => p.Item1)) / 2, oy = (pts.Min(p => p.Item2) + pts.Max(p => p.Item2)) / 2;   // centro del riquadro visivo = centro della forma (rettangolo, ellisse)
             double px = it.GetProperty("l").GetDouble() + it.GetProperty("w").GetDouble() / 2, py = it.GetProperty("t").GetDouble() + it.GetProperty("h").GetDouble() / 2;
-            Assert.True(Math.Abs(ox - px) < 1.5 && Math.Abs(oy - py) < 1.5, $"{name}/{nm}: Office centro ({px:F1},{py:F1}) rot {it.GetProperty("rot").GetDouble()} — nostro ({ox:F1},{oy:F1})");
+            Assert.True(Math.Abs(ox - px) < 1.5 && Math.Abs(oy - py) < 1.5, $"{name}/{nm}: atteso (Office) centro ({px:F1},{py:F1}) rot {it.GetProperty("rot").GetDouble()} fh {it.GetProperty("fh").GetInt32()} fv {it.GetProperty("fv").GetInt32()} — ottenuto (nostro) ({ox:F1},{oy:F1})");
         }
     }
 }

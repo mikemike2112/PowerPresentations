@@ -98,7 +98,7 @@ public class GroupChildTests
     }
 
     [Fact]
-    public void MoveChild_InGroup_ShiftsOnlyThatChild_AndRotatedGroupRefuses()
+    public void MoveChild_InGroup_ShiftsOnlyThatChild()
     {
         var (d, g) = Open(); using var _ = d;
         var b = new SlideRenderer(d).Render(0).ChildHits.First(c => c.Id == 2).Box;
@@ -106,8 +106,27 @@ public class GroupChildTests
         var dl = new SlideRenderer(d).Render(0); var n = dl.ChildHits.First(c => c.Id == 2).Box;
         Assert.Equal(b.X + 20, n.X, 0.5); Assert.Equal(b.Y + 10, n.Y, 0.5); Assert.Equal(b.W, n.W, 0.5);
         var other = dl.ChildHits.First(c => c.Id == 3).Box; Assert.Equal(500, other.X, 0.5); Assert.Equal(250, other.Y, 0.5);   // l'altro figlio non si è mosso
-        d.Slides[0].Slide!.Descendants<P.GroupShape>().First().GroupShapeProperties!.TransformGroup!.Rotation = 1800000;
-        Assert.Throws<NotSupportedException>(() => d.SetShapeBox(0, 2, 0, 0, 10, 10));
+    }
+
+    [Theory]
+    [InlineData(1800000, false, false, 1.0, 1.0)]
+    [InlineData(5400000, true, false, 1.0, 1.0)]
+    [InlineData(2700000, false, true, 1.6, 0.7)]
+    [InlineData(0, true, true, 0.8, 1.4)]
+    public void MoveAndResizeChild_InTransformedGroup_LandsWhereAsked(int rot, bool fh, bool fv, double kx, double ky)
+    {
+        var (d, g) = Open(); using var _ = d;
+        var tg = d.Slides[0].Slide!.Descendants<P.GroupShape>().First().GroupShapeProperties!.TransformGroup!;
+        double cx = tg.Offset!.X!.Value + tg.Extents!.Cx!.Value / 2.0, cy = tg.Offset.Y!.Value + tg.Extents.Cy!.Value / 2.0; long w = (long)(tg.Extents.Cx.Value * kx), h = (long)(tg.Extents.Cy.Value * ky);
+        tg.Extents.Cx = w; tg.Extents.Cy = h; tg.Offset.X = (long)(cx - w / 2.0); tg.Offset.Y = (long)(cy - h / 2.0);
+        if (rot != 0) tg.Rotation = rot; if (fh) tg.HorizontalFlip = true; if (fv) tg.VerticalFlip = true;
+        var b = new SlideRenderer(d).Render(0).ChildHits.First(c => c.Id == 2).Box;
+        d.SetShapeBox(0, 2, b.X + 17, b.Y - 9, b.W, b.H);   // solo spostamento: il riquadro a video si sposta esattamente di (17,-9)
+        var n = new SlideRenderer(d).Render(0).ChildHits.First(c => c.Id == 2).Box;
+        Assert.Equal(b.X + 17, n.X, 0.5); Assert.Equal(b.Y - 9, n.Y, 0.5); Assert.Equal(b.W, n.W, 0.5); Assert.Equal(b.H, n.H, 0.5);
+        d.SetShapeBox(0, 2, n.X - 5, n.Y + 5, n.W + 20, n.H + 10);   // ridimensionamento
+        var r = new SlideRenderer(d).Render(0).ChildHits.First(c => c.Id == 2).Box;
+        Assert.Equal(n.X - 5, r.X, 0.5); Assert.Equal(n.Y + 5, r.Y, 0.5); Assert.Equal(n.W + 20, r.W, 0.5); Assert.Equal(n.H + 10, r.H, 0.5);
     }
 
     [Fact]
