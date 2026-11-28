@@ -78,7 +78,7 @@ sono tutti spiegati da differenze reali osservate guardando le immagini:
 - **Prova intervalli / Applica a tutte**: attributo `advTm` di `p:transition`, mantenuto anche quando cambia l'effetto (anche dentro `mc:AlternateContent`).
 - **Presentazione personalizzata**: `p:custShowLst`; eliminando una slide la voce esce dall'elenco.
 - **Video/Audio**: `p:pic` con `a:videoFile`/`a:audioFile` e `p14:media`, relazioni video/audio/media sulla stessa part dati; tetto 50 MB (annulla/ripristina copiano il documento in memoria).
-- **Non implementati (restano disattivati)**: Registra (narrazione: microfono + incorporamento audio) e Icone (libreria vettoriale).
+- **Non implementati (tolti dall'interfaccia)**: Registra (narrazione: microfono + incorporamento audio) e Icone (libreria vettoriale).
 
 ## Finestre di dialogo sgranate (causa reale)
 

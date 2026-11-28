@@ -195,7 +195,7 @@ public partial class MainWindow
             Group("Diapositive", Large("Nuova diapositiva", "slide-new", () => OnNewSlide(this, new RoutedEventArgs()))),
             Group("Tabelle", Large("Tabella", "table", () => OnInsertTable(this, new RoutedEventArgs()))),
             Group("Immagini", Large("Immagini", "image", () => OnInsertPicture(this, new RoutedEventArgs()))),
-            Group("Illustrazioni", Large("Forme", "shapes", () => OnInsertShape(this, new RoutedEventArgs())), Stack(Small("Icone", "generic", null))),
+            Group("Illustrazioni", Large("Forme", "shapes", () => OnInsertShape(this, new RoutedEventArgs()))),
             Group("Collegamenti", Large("Collegamento", "generic", OnHyperlink)),
             Group("Commenti", Large("Commento", "generic", OnComment)),
             Group("Testo", Large("Casella di testo", "textbox", () => OnInsertText(this, new RoutedEventArgs())), Large("Intestazione e piè di pagina", "generic", OnHeaderFooter)),
@@ -212,7 +212,7 @@ public partial class MainWindow
 
         var show = Tab("Presentazione", false,
             Group("Avvia presentazione", Large("Dall'inizio", "play", () => OnPresent(this, new RoutedEventArgs())), Large("Dalla diapositiva corrente", "play-here", () => OnPresentHere(this, new RoutedEventArgs())), Large("Vista relatore", "presenter", () => OnPresenter(this, new RoutedEventArgs())), Large("Presentazione personalizzata", "presenter", OnCustomShows)),
-            Group("Imposta", Large("Imposta presentazione", "generic", OnSetupShow), Large("Nascondi diapositiva", "hide", () => OnToggleHidden(this, new RoutedEventArgs())), Large("Prova intervalli", "slow", OnRehearse), Large("Registra", "generic", null)));
+            Group("Imposta", Large("Imposta presentazione", "generic", OnSetupShow), Large("Nascondi diapositiva", "hide", () => OnToggleHidden(this, new RoutedEventArgs())), Large("Prova intervalli", "slow", OnRehearse)));
 
         var view = Tab("Visualizza", false,
             Group("Visualizzazioni presentazione", Large("Normale", "normal", () => SetSorter(false)), Large("Sequenza diapositive", "sorter", () => SetSorter(true)), Large("Pagina note", "notes", OnNotesPage)),

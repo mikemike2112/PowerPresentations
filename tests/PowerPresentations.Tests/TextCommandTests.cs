@@ -11,6 +11,19 @@ public class TextCommandTests
     static int FirstText(PptxDocument d, int s) => new SlideRenderer(d).Render(s).Hits.First(h => h.HasText).Id;
 
     [Fact]
+    public void SetShapeText_LineBreak_IsKeptAsBreak_NotControlChar()
+    {
+        using var d = PptxDocument.New();
+        int id = d.AddTextBox(0, 20, 20, 200, 60, "x");
+        d.SetShapeText(0, id, "uno\vdue\ntre");
+        Assert.Equal("uno\vdue\ntre", d.GetShapeText(0, id));
+        var f = Out("br");   // prima del fix: carattere 0x0B non valido in XML
+        int t = d.AddTable(0, 1, 1, 20, 100, 100); d.SetCellText(0, t, 0, 0, "a\vb"); Assert.Equal("a\vb", d.GetCellText(0, t, 0, 0)); d.SaveAs(f);   // prima del fix: carattere 0x0B non valido in XML
+        using var r = PptxDocument.Open(f);
+        Assert.Contains("<a:br", r.Slides[0].Slide!.OuterXml); Assert.Equal("uno\vdue\ntre", r.GetShapeText(0, id));
+    }
+
+    [Fact]
     public void FindReplace_CaseOptions_KeepsRunFormat_AndTables_Valid()
     {
         var src = Env.CorpusPath("text-formatting.pptx");

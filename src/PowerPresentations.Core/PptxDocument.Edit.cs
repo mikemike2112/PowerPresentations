@@ -174,7 +174,13 @@ public sealed partial class PptxDocument
     public string GetShapeText(int slide, int id)
     {
         var sh = FindShape(Slide(slide), id);
-        return sh?.TextBody == null ? "" : string.Join("\n", sh.TextBody.Elements<A.Paragraph>().Select(p => string.Concat(p.Elements().Select(e => e switch { A.Run r => r.Text?.Text ?? "", A.Field f => f.Text?.Text ?? "", A.Break => "\v", _ => "" }))));
+        return sh?.TextBody == null ? "" : BodyText(sh.TextBody);
+    }
+
+    /// <summary>Testo di un corpo: paragrafi separati da a capo, interruzioni di riga (a:br) come \v.</summary>
+    static string BodyText(OpenXmlCompositeElement tb)
+    {
+        return string.Join("\n", tb.Elements<A.Paragraph>().Select(p => string.Concat(p.Elements().Select(e => e switch { A.Run r => r.Text?.Text ?? "", A.Field f => f.Text?.Text ?? "", A.Break => "\v", _ => "" }))));
     }
 
     /// <summary>Sostituisce il testo mantenendo proprietà di paragrafo e formato della prima run di ogni paragrafo (ponytail: le run con formati diversi nello stesso paragrafo si fondono nel formato della prima).</summary>
@@ -221,12 +227,16 @@ public sealed partial class PptxDocument
             var first = p.Elements<A.Run>().FirstOrDefault();
             var rpr = (A.RunProperties?)(first?.RunProperties ?? (p.GetFirstChild<A.EndParagraphRunProperties>() is { } e ? ToRunProps(e) : null))?.CloneNode(true);
             foreach (var c in p.Elements().Where(c => c is A.Run or A.Field or A.Break).ToList()) c.Remove();
-            if (lines[i].Length > 0)
+            var end = p.GetFirstChild<A.EndParagraphRunProperties>();
+            void Put(OpenXmlElement x) { if (end != null) end.InsertBeforeSelf(x); else p.AppendChild(x); }
+            var segs = lines[i].Split('\v');   // \v = interruzione di riga (a:br), come la restituisce GetShapeText
+            for (int k = 0; k < segs.Length; k++)
             {
-                var run = new A.Run(); if (rpr != null) run.AppendChild(rpr); else run.AppendChild(new A.RunProperties { Language = "it-IT" });
-                run.AppendChild(new A.Text(lines[i]));
-                var end = p.GetFirstChild<A.EndParagraphRunProperties>();
-                if (end != null) end.InsertBeforeSelf(run); else p.AppendChild(run);
+                if (k > 0) { var br = new A.Break(); if (rpr != null) br.AppendChild(rpr.CloneNode(true)); Put(br); }
+                if (segs[k].Length == 0) continue;
+                var run = new A.Run(); if (rpr != null) run.AppendChild(rpr.CloneNode(true)); else run.AppendChild(new A.RunProperties { Language = "it-IT" });
+                run.AppendChild(new A.Text(segs[k]));
+                Put(run);
             }
         }
         for (int i = lines.Length; i < paras.Count; i++) paras[i].Remove();
@@ -353,7 +363,7 @@ public sealed partial class PptxDocument
     public string GetCellText(int slide, int frameId, int row, int col)
     {
         var tc = Cell(slide, frameId, row, col);
-        return tc.TextBody == null ? "" : string.Join("\n", tc.TextBody.Elements<A.Paragraph>().Select(p => string.Concat(p.Descendants<A.Text>().Select(t => t.Text))));
+        return tc.TextBody == null ? "" : BodyText(tc.TextBody);
     }
 
     A.TableCell Cell(int slide, int frameId, int row, int col)

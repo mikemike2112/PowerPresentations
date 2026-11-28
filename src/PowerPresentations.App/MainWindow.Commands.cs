@@ -123,10 +123,11 @@ public partial class MainWindow
         int from = _doc.IndexOfUid(c.Uid); if (from < 0) { Status.Text = "La slide copiata non esiste più."; _slideClip = null; return; }
         SaveNotes(); CommitEdit();
         uint curUid = _doc.SlideUid(_cur); int newIdx;
+        if (c.Cut && from == _cur) return;   // già al suo posto: nessuna voce di annullamento
         Snap();
         if (c.Cut)
         {
-            int cur = _cur; if (from == cur) return;
+            int cur = _cur;
             _doc.MoveSlide(from, from < cur ? cur : cur + 1); newIdx = from < cur ? cur : cur + 1; _slideClip = null;
         }
         else
