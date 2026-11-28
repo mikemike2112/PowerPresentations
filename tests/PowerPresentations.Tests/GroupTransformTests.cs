@@ -78,3 +78,49 @@ public class UngroupTransformTests
         Assert.Contains(inner, d.ShapeIds(0)); Assert.Equal(kids, d.GroupChildIds(0, inner));
     }
 }
+
+public class GroupChildTests
+{
+    static (PptxDocument d, int g) Open() { var d = PptxDocument.Open(Env.CorpusPath("group-shapes.pptx")); return (d, d.ShapeIds(0).First(i => d.GroupChildIds(0, i).Count > 0)); }
+
+    [Fact]
+    public void ChildAt_FindsChildUnderPoint_AlsoInRotatedGroup()
+    {
+        var (d, g) = Open(); using var _ = d;
+        var dl = new SlideRenderer(d).Render(0);
+        Assert.Equal(2, dl.ChildAt(g, 410, 210).Id);                 // g1 occupa (400,200,150,100)
+        Assert.Equal(3, dl.ChildAt(g, 600, 330).Id);                 // g2 in basso a destra
+        Assert.Equal(0, dl.ChildAt(g, 100, 100).Id); Assert.Equal(0, dl.ChildAt(g + 99, 410, 210).Id);
+        d.Slides[0].Slide!.Descendants<P.GroupShape>().First().GroupShapeProperties!.TransformGroup!.Rotation = 5400000;   // g1 ora ha centro (550,225), 100x150 a video
+        dl = new SlideRenderer(d).Render(0);
+        Assert.Equal(2, dl.ChildAt(g, 550, 160).Id);                 // sopra il vecchio riquadro: dentro solo se la rotazione è applicata
+        Assert.Equal(0, dl.ChildAt(g, 410, 210).Id);
+    }
+
+    [Fact]
+    public void MoveChild_InGroup_ShiftsOnlyThatChild_AndRotatedGroupRefuses()
+    {
+        var (d, g) = Open(); using var _ = d;
+        var b = new SlideRenderer(d).Render(0).ChildHits.First(c => c.Id == 2).Box;
+        d.SetShapeBox(0, 2, b.X + 20, b.Y + 10, b.W, b.H);
+        var dl = new SlideRenderer(d).Render(0); var n = dl.ChildHits.First(c => c.Id == 2).Box;
+        Assert.Equal(b.X + 20, n.X, 0.5); Assert.Equal(b.Y + 10, n.Y, 0.5); Assert.Equal(b.W, n.W, 0.5);
+        var other = dl.ChildHits.First(c => c.Id == 3).Box; Assert.Equal(500, other.X, 0.5); Assert.Equal(250, other.Y, 0.5);   // l'altro figlio non si è mosso
+        d.Slides[0].Slide!.Descendants<P.GroupShape>().First().GroupShapeProperties!.TransformGroup!.Rotation = 1800000;
+        Assert.Throws<NotSupportedException>(() => d.SetShapeBox(0, 2, 0, 0, 10, 10));
+    }
+
+    [Fact]
+    public void DeleteChildren_EmptyGroupDisappears_FileValid()
+    {
+        var src = Env.CorpusPath("group-shapes.pptx"); var dst = Path.Combine(Env.Work, "group-delchild.pptx");
+        using (var d = PptxDocument.Open(src))
+        {
+            int g = d.ShapeIds(0).First(i => d.GroupChildIds(0, i).Count > 0);
+            d.DeleteShape(0, 2); Assert.Contains(g, d.ShapeIds(0)); Assert.Single(d.GroupChildIds(0, g));
+            d.DeleteShape(0, 3); Assert.DoesNotContain(g, d.ShapeIds(0));
+            d.SaveAs(dst);
+        }
+        Assert.Empty(RoundTripTests.NewErrors(src, dst));
+    }
+}

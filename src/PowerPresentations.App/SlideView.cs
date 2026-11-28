@@ -28,7 +28,11 @@ public sealed class SlideView : FrameworkElement
         if (l.Count == 1) _sel = l[0]; else { _sel = 0; foreach (var i in l) _multi.Add(i); }
         InvalidateVisual(); Selected?.Invoke(_sel);
     }
-    public DisplayList? List { get => _dl; set { _dl = value; InvalidateVisual(); } }
+    public DisplayList? List { get => _dl; set { _dl = value; if (_enter != 0 && (value == null || !value.ChildHits.Any(c => c.Group == _enter))) _enter = 0; InvalidateVisual(); } }
+    int _enter;
+    /// <summary>Gruppo in cui si è entrati con il doppio clic (0 = nessuno): i clic selezionano le forme interne.</summary>
+    public int EnteredGroup => _enter;
+    public void ExitGroup() { if (_enter == 0) return; int g = _enter; _enter = 0; _multi.Clear(); _sel = g; Selected?.Invoke(_sel); InvalidateVisual(); }
     /// <summary>1 = la slide sta nella finestra.</summary>
     public double Zoom { get => _zoom; set { _zoom = Math.Clamp(value, 0.25, 2); InvalidateVisual(); } }
 
@@ -52,7 +56,7 @@ public sealed class SlideView : FrameworkElement
     }
 
     public Rect ToView(RectD r) { Layout_(); return new Rect(_ox + r.X * _k, _oy + r.Y * _k, r.W * _k, r.H * _k); }
-    RectD? BoxOf(int id) => _dl?.Hits.Where(h => h.Id == id).Select(h => (RectD?)h.Box).FirstOrDefault();
+    RectD? BoxOf(int id) => _dl?.Hits.Where(h => h.Id == id).Select(h => (RectD?)h.Box).FirstOrDefault() ?? _dl?.ChildHits.Where(h => h.Id == id).Select(h => (RectD?)h.Box).FirstOrDefault();
 
     static Point[] Handles(Rect r) => new[]
     {
@@ -129,7 +133,23 @@ public sealed class SlideView : FrameworkElement
             for (int i = 0; i < hs.Length; i++)
                 if ((hs[i] - p).Length <= 8) { _handle = i; _dragId = _sel; _start = pt; _startBox = _liveBox = sb; CaptureMouse(); return; }
         }
+        if (_enter != 0)   // dentro un gruppo: si selezionano i figli; un clic fuori dal gruppo lo lascia
+        {
+            var ch = _dl.ChildAt(_enter, pt.X, pt.Y, 4 / _k);
+            if (ch.Id != 0)
+            {
+                _multi.Clear(); _sel = ch.Id; Selected?.Invoke(_sel);
+                if (e.ClickCount == 2 && ch.HasText) { EditRequested?.Invoke(ch.Id, pt); InvalidateVisual(); return; }
+                _dragId = ch.Id; _start = pt; _startBox = _liveBox = ch.Box; CaptureMouse(); InvalidateVisual(); return;
+            }
+            _enter = 0;
+        }
         var hit = HitAt(pt);
+        if (hit.Id != 0 && e.ClickCount == 2 && _sel == hit.Id && _dl.ChildHits.Any(c => c.Group == hit.Id))   // doppio clic su un gruppo selezionato: ci si entra
+        {
+            _enter = hit.Id; var ch = _dl.ChildAt(_enter, pt.X, pt.Y, 4 / _k); _multi.Clear(); _sel = ch.Id != 0 ? ch.Id : hit.Id;
+            Selected?.Invoke(_sel); InvalidateVisual(); return;
+        }
         if (hit.Id != 0 && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
             // Ctrl+clic: aggiunge o toglie la forma dalla selezione (nessun trascinamento con più forme)

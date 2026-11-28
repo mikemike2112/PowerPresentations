@@ -27,7 +27,7 @@ public sealed partial class SlideRenderer
         public DisplayList Dl = null!; public ColorCtx Cc = null!; public ThemeInfo Theme = null!;
         public XElement Slide = null!; public XElement? Layout, Master, PresDefault, TableStyles;
         public OpenXmlPart Owner = null!; public TextCtx Tc = null!; public RenderOptions Opt = null!;
-        public int No;
+        public int No; public int Grp;   // Grp: gruppo di primo livello in corso di disegno (0 = nessuno)
     }
 
     /// <summary>Un livello di gruppo: scala/traslazione dallo spazio dei figli a quello del gruppo, poi ribaltamento e rotazione attorno al centro (Cx,Cy, EMU nello spazio del gruppo); Up = gruppo che lo contiene.</summary>
@@ -234,7 +234,8 @@ public sealed partial class SlideRenderer
                             var gb = MapBox(xf, ox, oy, cx, cy, 0, false, false);   // il gruppo si seleziona e si sposta come blocco (riquadro non ruotato + rotazione per il hit-test)
                             st.Dl.Hits.Add((IdOf(e), new RectD(Emu(gb.X), Emu(gb.Y), Emu(gb.W), Emu(gb.H)), false)); if (grot != 0) st.Dl.HitRot[IdOf(e)] = grot;
                         }
-                        DrawTree(st, e, nx, slideLevel, false);
+                        int prevGrp = st.Grp; if (top && slideLevel) st.Grp = IdOf(e);
+                        try { DrawTree(st, e, nx, slideLevel, false); } finally { st.Grp = prevGrp; }
                         break;
                     }
             }
@@ -326,6 +327,7 @@ public sealed partial class SlideRenderer
 
         // testo
         var tb = sp.Element(Ns.P + "txBody");
+        if (!top && st.Grp != 0 && slideLevel) { st.Dl.ChildHits.Add((id, st.Grp, box, !isLine)); if (rot != 0) st.Dl.HitRot[id] = rot; }
         if (top && slideLevel) { st.Dl.Hits.Add((id, box, !isLine)); if (rot != 0) st.Dl.HitRot[id] = rot; }   // un connettore non ha testo: il doppio clic non deve aprire la modifica
         if (tb == null) return;
         if (style?.Element(Ns.A + "fontRef") is { } fo) fontClr = st.Cc.Resolve(fo.Elements().FirstOrDefault());
@@ -373,6 +375,7 @@ public sealed partial class SlideRenderer
         var bf = pic.Element(Ns.P + "blipFill"); if (bf != null) AddImage(st, bf, b.Value, rot, fh, fv, id);
         var stroke = ResolveLine(st, new[] { pic.Element(Ns.P + "spPr")?.Element(Ns.A + "ln") }, pic.Element(Ns.P + "style"));
         if (stroke != null) Add(st, new PathItem(Geometry.Place(Geometry.Preset("rect", b.Value.W, b.Value.H, _ => null), b.Value.X, b.Value.Y, b.Value.W, b.Value.H, rot, fh, fv), null, stroke), id);
+        if (!top && st.Grp != 0) { st.Dl.ChildHits.Add((id, st.Grp, b.Value, false)); if (rot != 0) st.Dl.HitRot[id] = rot; }
         if (top) { st.Dl.Hits.Add((id, b.Value, false)); if (rot != 0) st.Dl.HitRot[id] = rot; }
     }
 
@@ -383,6 +386,7 @@ public sealed partial class SlideRenderer
         int id = IdOf(gf);
         var data = gf.Element(Ns.A + "graphic")?.Element(Ns.A + "graphicData");
         var uri = (string?)data?.Attribute("uri") ?? "";
+        if (!top && st.Grp != 0) st.Dl.ChildHits.Add((id, st.Grp, b.Value, uri.EndsWith("/table")));
         if (top) st.Dl.Hits.Add((id, b.Value, uri.EndsWith("/table")));
         if (uri.EndsWith("/table") && data?.Element(Ns.A + "tbl") is { } tbl) { DrawTable(st, tbl, b.Value, id); return; }
         // ponytail: grafici, SmartArt e oggetti OLE non sono disegnati: segnaposto con etichetta (il file resta intatto al salvataggio)

@@ -272,7 +272,8 @@ public class UiTests : IClassFixture<UiLockFixture>
             d.SaveAs(Path.Combine(work, "arr.pptx"));
         }
         object P(double x, double y) => new { x, y };
-        File.WriteAllText(Path.Combine(work, "layout.json"), JsonSerializer.Serialize(new { w = sw, h = sh, aId = a, bId = b, cId = c, a = P(140, 470), b = P(340, 450), c = P(540, 490) }));
+        File.Copy(Env.CorpusPath("group-shapes.pptx"), Path.Combine(work, "grp.pptx"), true); double gw, gh; using (var gd = Core.PptxDocument.Open(Path.Combine(work, "grp.pptx"))) (gw, gh) = gd.SlideSize;
+        File.WriteAllText(Path.Combine(work, "layout.json"), JsonSerializer.Serialize(new { w = sw, h = sh, gw, gh, aId = a, bId = b, cId = c, a = P(140, 470), b = P(340, 450), c = P(540, 490), g1 = P(475, 250) }));
         var json = Run("ui-arrange.ps1", $"-Work \"{work}\" -Shots \"{shots}\"", 300000).Trim().Split((char)10).Last().Trim();
         using var doc = JsonDocument.Parse(json); var r = doc.RootElement;
         Assert.False(r.TryGetProperty("error", out var err), json + " :: " + err);
@@ -280,5 +281,9 @@ public class UiTests : IClassFixture<UiLockFixture>
         Assert.True(r.GetProperty("frontLast").GetBoolean()); Assert.True(r.GetProperty("backFirst").GetBoolean());
         var xs = r.GetProperty("leftXs").GetString()!.Split(',').Select(long.Parse).ToList();
         Assert.Equal(3, xs.Count); Assert.All(xs, x => Assert.Equal(100L * 12700, x));   // allineate al bordo sinistro della selezione (100 pt)
+        Assert.EndsWith("forma 2", r.GetProperty("enterSel").GetString());                          // doppio clic su un gruppo selezionato: seleziona il figlio sotto il cursore
+        double kdx = r.GetProperty("kidDx").GetDouble(), kexp = r.GetProperty("kidDxExp").GetDouble(); Assert.InRange(kdx, kexp * 0.85, kexp * 1.15);   // il figlio si sposta come il mouse
+        Assert.Equal(r.GetProperty("kid2X0").GetInt64(), r.GetProperty("kid2X1").GetInt64());      // l'altro figlio non si muove
+        Assert.EndsWith("forma 4", r.GetProperty("exitSel").GetString());                           // Esc: torna al gruppo (id 4)
     }
 }

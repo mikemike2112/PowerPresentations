@@ -505,7 +505,9 @@ public partial class MainWindow : Window
     void BeginEdit(int id, Point slidePt)
     {
         if (_doc == null) return;
-        var hit = View.List!.Hits.FirstOrDefault(h => h.Id == id); if (hit.Id == 0) return;
+        var hit = View.List!.Hits.FirstOrDefault(h => h.Id == id);
+        if (hit.Id == 0 && View.List.ChildHits.FirstOrDefault(c => c.Id == id) is { Id: not 0 } ch) hit = (ch.Id, ch.Box, ch.HasText);   // figlio di un gruppo in cui si è entrati
+        if (hit.Id == 0) return;
         _editId = id; _cancelEdit = false; _editCell = null;
         RectD box = hit.Box; string text;
         TextItem? first;
@@ -736,6 +738,7 @@ public partial class MainWindow : Window
         var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         bool typing = Keyboard.FocusedElement is TextBox;
         if (e.Key == Key.F5 && _doc != null) { StartSafe(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? _cur : 0); e.Handled = true; }
+        else if (e.Key == Key.Escape && !typing && View.EnteredGroup != 0) { View.ExitGroup(); e.Handled = true; }   // Esc: si esce dal gruppo e si riseleziona
         else if (ctrl && e.Key == Key.S) { DoSave(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); e.Handled = true; }
         else if (ctrl && e.Key == Key.O) { OnOpen(this, e); e.Handled = true; }
         else if (ctrl && e.Key == Key.N) { OnNew(this, e); e.Handled = true; }

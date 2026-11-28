@@ -412,9 +412,11 @@ public sealed partial class PptxDocument
     public void DeleteShape(int slide, int id)
     {
         var sp = Slide(slide);
-        var el = sp.Slide!.CommonSlideData!.ShapeTree!.Elements().FirstOrDefault(e => e.Descendants<P.NonVisualDrawingProperties>().FirstOrDefault()?.Id?.Value == (uint)id);
+        var tree = sp.Slide!.CommonSlideData!.ShapeTree!;
+        var el = tree.Elements().FirstOrDefault(e => e.Descendants<P.NonVisualDrawingProperties>().FirstOrDefault()?.Id?.Value == (uint)id) ?? FindShapeEl(tree, id);
         if (el == null) return;
-        el.Remove(); Dirty = true;
+        var parent = el.Parent; el.Remove(); Dirty = true;
+        while (parent is P.GroupShape g && !g.Elements().Any(IsShapeEl)) { var up = g.Parent; DropAnimationsOf(sp, (int)(IdOfEl(g) ?? 0)); g.Remove(); parent = up; }   // un gruppo rimasto vuoto sparisce, come in PowerPoint
         DropAnimationsOf(sp, id);
     }
 
@@ -445,7 +447,9 @@ public sealed partial class PptxDocument
     public void SetShapeBox(int slide, int id, double x, double y, double w, double h)
     {
         var sp = Slide(slide);
-        var el = sp.Slide!.CommonSlideData!.ShapeTree!.Elements().FirstOrDefault(e => e.Descendants<P.NonVisualDrawingProperties>().FirstOrDefault()?.Id?.Value == (uint)id) ?? throw new KeyNotFoundException();
+        var tree = sp.Slide!.CommonSlideData!.ShapeTree!;
+        var el = tree.Elements().FirstOrDefault(e => e.Descendants<P.NonVisualDrawingProperties>().FirstOrDefault()?.Id?.Value == (uint)id) ?? FindShapeEl(tree, id) ?? throw new KeyNotFoundException();
+        if (el.Parent is not P.ShapeTree) (x, y, w, h) = ToChildSpace(el, x, y, w, h);   // figlio di un gruppo: dalle coordinate slide a quelle dei figli
         var off = new A.Offset { X = Emu(x), Y = Emu(y) }; var ext = new A.Extents { Cx = Emu(w), Cy = Emu(h) };
         switch (el)
         {

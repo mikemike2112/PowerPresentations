@@ -78,5 +78,12 @@ try {
     $d = InDialog 'Allinea a sinistra'; $o = $null; if ($d[1].TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$o)) { $o.Select() }; Start-Sleep -Milliseconds 300; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 800
     Keys '^s'; $x = Zip $f 'ppt/slides/slide1.xml'; $res.leftXs = (@($lay.aId, $lay.bId, $lay.cId) | ForEach-Object { ShapeX $x $_ }) -join ','
     Shot 'arrange-fine'; Stop-App
+    # entra nel gruppo con doppio clic, sposta il figlio g1 (id 2), Esc esce
+    $lay.w = $lay.gw; $lay.h = $lay.gh; $f = Join-Path $Work 'grp.pptx'; Start-App $f
+    $p1 = Pt $lay $lay.g1.x $lay.g1.y; $x0 = Zip $f 'ppt/slides/slide1.xml'; $res.kidX0 = ShapeX $x0 2; $res.kid2X0 = ShapeX $x0 3
+    ClickAt $p1; ClickAt $p1 2; $res.enterSel = StatusText
+    DragTo $p1 @{ X = $p1.X + 40; Y = $p1.Y }; Keys '{ESC}'; $res.exitSel = StatusText; Keys '^s'; $x1 = Zip $f 'ppt/slides/slide1.xml'
+    $res.kidX1 = ShapeX $x1 2; $res.kid2X1 = ShapeX $x1 3; $res.kidDx = ($res.kidX1 - $res.kidX0) / 12700.0; $res.kidDxExp = 40 / $p1.K
+    Shot 'arrange-gruppo'; Stop-App
 } catch { $res.error = $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber } finally { Stop-App }
 $res | ConvertTo-Json -Compress

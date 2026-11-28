@@ -13,6 +13,23 @@ public sealed partial class PptxDocument
 
     static uint? IdOfEl(OpenXmlElement e) => e.Descendants<P.NonVisualDrawingProperties>().FirstOrDefault()?.Id?.Value;
 
+    /// <summary>Forma a qualunque livello dell'albero (anche dentro i gruppi).</summary>
+    static OpenXmlElement? FindShapeEl(P.ShapeTree t, int id) => t.Descendants().FirstOrDefault(e => IsShapeEl(e) && IdOfEl(e) == (uint)id);
+
+    /// <summary>Riquadro (punti, coordinate slide) → coordinate dei figli dei gruppi che contengono la forma. Gruppi ruotati o ribaltati: non supportato (si separa prima).</summary>
+    static (double X, double Y, double W, double H) ToChildSpace(OpenXmlElement el, double x, double y, double w, double h)
+    {
+        foreach (var g in el.Ancestors<P.GroupShape>().Reverse())   // dal più esterno
+        {
+            var tg = g.GroupShapeProperties?.TransformGroup;
+            if (tg?.Offset?.X == null || tg.Extents?.Cx == null || tg.ChildOffset?.X == null || tg.ChildExtents?.Cx == null) throw new NotSupportedException("Il gruppo non ha una trasformazione valida.");
+            if ((tg.Rotation?.Value ?? 0) != 0 || tg.HorizontalFlip?.Value == true || tg.VerticalFlip?.Value == true) throw new NotSupportedException("Il gruppo è ruotato o ribaltato: separalo per spostare o ridimensionare i figli.");   // ponytail: serve la trasformazione inversa con rotazione
+            double kx = tg.ChildExtents.Cx.Value > 0 ? (double)tg.Extents.Cx.Value / tg.ChildExtents.Cx.Value : 1, ky = tg.ChildExtents.Cy!.Value > 0 ? (double)tg.Extents.Cy!.Value / tg.ChildExtents.Cy.Value : 1;
+            x = ((x * 12700 - tg.Offset.X.Value) / kx + tg.ChildOffset.X.Value) / 12700; y = ((y * 12700 - tg.Offset.Y!.Value) / ky + tg.ChildOffset.Y!.Value) / 12700; w /= kx; h /= ky;
+        }
+        return (x, y, w, h);
+    }
+
     P.ShapeTree Tree(int slide) => Slide(slide).Slide!.CommonSlideData!.ShapeTree!;
 
     OpenXmlElement TopEl(P.ShapeTree t, int id) =>
