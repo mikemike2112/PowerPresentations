@@ -34,7 +34,7 @@ public partial class App : Application
         }
         if (a.Length >= 3 && a[0] == "--print-xps")
         {
-            try { using var d = PptxDocument.Open(a[1]); Console.Out.WriteLine(a.Length >= 5 ? SlidePrint.WriteXps(d, a[2], int.Parse(a[3]), int.Parse(a[4])) : SlidePrint.WriteXps(d, a[2])); Shutdown(0); }
+            try { using var d = PptxDocument.Open(a[1]); Console.Out.WriteLine(a.Length >= 6 && a[5] == "notes" ? SlidePrint.WriteXps(d, a[2], int.Parse(a[3]), int.Parse(a[4]), true) : a.Length >= 5 ? SlidePrint.WriteXps(d, a[2], int.Parse(a[3]), int.Parse(a[4])) : SlidePrint.WriteXps(d, a[2])); Shutdown(0); }
             catch (Exception ex) { Console.Error.WriteLine(ex.Message); Shutdown(1); }
             return;
         }
