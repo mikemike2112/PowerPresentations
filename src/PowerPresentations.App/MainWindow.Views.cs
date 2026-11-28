@@ -70,7 +70,7 @@ public partial class MainWindow
         try
         {
             var fd = SlidePrint.Build(_doc, _r!, pd.PrintableAreaWidth, pd.PrintableAreaHeight);
-            if (fd.Pages.Count == 0) { ThemedDialog.Notify(this, "Stampa", "Tutte le diapositive sono nascoste: niente da stampare.", DialogKind.Info); return; }
+            if (fd.Pages.Count == 0) { ThemedDialog.Notify(this, "Stampa", _doc.Slides.Count == 0 ? "La presentazione non ha nessuna diapositiva." : "Tutte le diapositive sono nascoste: niente da stampare.", DialogKind.Info); return; }
             pd.PrintDocument(fd.DocumentPaginator, Title);
             Status.Text = $"Inviate alla stampante {fd.Pages.Count} pagine.";
         }

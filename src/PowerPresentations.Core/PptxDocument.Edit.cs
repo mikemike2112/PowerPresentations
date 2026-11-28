@@ -290,6 +290,11 @@ public sealed partial class PptxDocument
         throw new KeyNotFoundException($"Forma {id} non trovata.");
     }
 
+    /// <summary>Id dei figli di un gruppo (vuoto se la forma non è un gruppo).</summary>
+    public HashSet<int> GroupChildIds(int slide, int id) =>
+        Slide(slide).Slide!.Descendants<P.GroupShape>().FirstOrDefault(g => g.NonVisualGroupShapeProperties?.NonVisualDrawingProperties?.Id?.Value == (uint)id) is { } grp
+            ? grp.Descendants<P.NonVisualDrawingProperties>().Select(n => (int)(n.Id?.Value ?? 0)).Where(i => i != id && i != 0).ToHashSet() : new();
+
     /// <summary>Valori scritti nel file sulla prima run: (sottolineato, dimensione in punti). Nulla se non esplicito (ereditato).</summary>
     public (bool Underline, double? SizePt) GetRunState(int slide, int id)
     {

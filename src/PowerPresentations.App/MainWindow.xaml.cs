@@ -560,7 +560,13 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is KeyNotFoundException or NotSupportedException) { if (_undo.Count > 0) _undo.RemoveAt(_undo.Count - 1); Status.Text = ex.Message; }
     }
 
-    TextItem? FirstText(int id) => View.List?.Items.OfType<TextItem>().FirstOrDefault(t => t.ShapeId == id);
+    TextItem? FirstText(int id)
+    {
+        var items = View.List?.Items.OfType<TextItem>(); if (items == null) return null;
+        if (items.FirstOrDefault(t => t.ShapeId == id) is { } t) return t;
+        var kids = _doc?.GroupChildIds(_cur, id);   // gruppo: il primo testo di un figlio fa da riferimento
+        return kids is { Count: > 0 } ? items.FirstOrDefault(x => kids.Contains(x.ShapeId)) : null;
+    }
 
     void Format(Func<TextItem, (bool? b, bool? i, bool? u, double? sz)> f, string? color = null)
     {
