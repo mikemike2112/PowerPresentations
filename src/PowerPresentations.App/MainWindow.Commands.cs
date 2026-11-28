@@ -109,6 +109,40 @@ public partial class MainWindow
         if (Try(() => n = _doc.PasteShapes(_cur, _doc.CopyShapes(_cur, ids)), "Duplica non riuscito")) { RefreshCurrent(); View.SelectMany(n); UpdateStatus(); }
     }
 
+    // ---------- organizza: ordine, raggruppa, allinea ----------
+    void ArrangeSel(ZMove m)
+    {
+        var ids = View.SelectedIds.ToList(); if (_doc == null || ids.Count == 0) { Status.Text = "Seleziona prima una forma."; return; }
+        var order = _doc.ShapeIds(_cur); ids = ids.OrderBy(order.IndexOf).ToList();   // le forme selezionate mantengono la loro posizione relativa
+        if (m is ZMove.Front or ZMove.Forward) ids.Reverse();
+        if (Try(() => { foreach (var i in ids) _doc.ArrangeShape(_cur, i, m); }, "Ordine non modificato")) { RefreshCurrent(); View.SelectMany(ids); }
+    }
+
+    void GroupSel()
+    {
+        var ids = View.SelectedIds.ToList(); if (_doc == null) return;
+        if (ids.Count < 2) { Status.Text = "Seleziona almeno due forme (Ctrl+clic) per raggrupparle."; return; }
+        int g = 0; if (Try(() => g = _doc.GroupShapes(_cur, ids), "Raggruppa non riuscito")) { RefreshCurrent(); View.SelectedId = g; OnSelect(g); }
+    }
+
+    void UngroupSel()
+    {
+        int id = View.SelectedId; if (_doc == null) return;
+        if (id == 0 || _doc.GroupChildIds(_cur, id).Count == 0) { Status.Text = "Seleziona un gruppo da separare."; return; }
+        List<int> kids = new(); if (Try(() => kids = _doc.UngroupShape(_cur, id), "Separa non riuscito")) { RefreshCurrent(); View.SelectMany(kids); UpdateStatus(); }
+    }
+
+    static readonly (string Label, string Mode)[] AlignModes = { ("Allinea a sinistra", "left"), ("Allinea al centro", "center"), ("Allinea a destra", "right"), ("Allinea in alto", "top"), ("Allinea al centro (verticale)", "middle"), ("Allinea in basso", "bottom"), ("Distribuisci orizzontalmente", "hdist"), ("Distribuisci verticalmente", "vdist") };
+
+    void AlignSel()
+    {
+        var ids = View.SelectedIds.ToList(); if (_doc == null || View.List == null) return;
+        if (ids.Count < 2) { Status.Text = "Seleziona almeno due forme (Ctrl+clic) per allinearle."; return; }
+        int k = ListPicker.Pick(this, "Allinea forme", AlignModes.Select(a => a.Label)); if (k < 0) return;
+        var boxes = ids.Select(i => (Id: i, Box: View.List.Hits.FirstOrDefault(h => h.Id == i).Box)).ToList();
+        if (Try(() => { foreach (var (id, b) in ShapeAlign.Apply(boxes, AlignModes[k].Mode)) _doc.SetShapeBox(_cur, id, b.X, b.Y, b.W, b.H); }, "Allineamento non riuscito")) { RefreshCurrent(); View.SelectMany(ids); }
+    }
+
     // ---------- slide negli appunti (interni all'app) ----------
     void CopySlide(bool cut)
     {
@@ -163,7 +197,10 @@ public partial class MainWindow
         var shape = new ContextMenu();
         var cut = Item("Taglia", OnCut); var copy = Item("Copia", OnCopy); var paste = Item("Incolla", OnPaste); var dup = Item("Duplica", DuplicateSelection); var del = Item("Elimina", () => OnDeleteShape(this, new RoutedEventArgs()));
         foreach (var m in new[] { cut, copy, paste, dup, del }) shape.Items.Add(m);
-        shape.Opened += (_, _) => { bool any = !NoSlides && View.SelectedIds.Count > 0; cut.IsEnabled = copy.IsEnabled = dup.IsEnabled = del.IsEnabled = any; paste.IsEnabled = !NoSlides && CanPaste(); };
+        var grp = Item("Raggruppa", GroupSel); var ungrp = Item("Separa", UngroupSel); var front = Item("Porta in primo piano", () => ArrangeSel(ZMove.Front)); var back = Item("Porta in secondo piano", () => ArrangeSel(ZMove.Back));
+        var fwd = Item("Porta avanti", () => ArrangeSel(ZMove.Forward)); var bwd = Item("Porta indietro", () => ArrangeSel(ZMove.Backward)); var aln = Item("Allinea forme…", AlignSel);
+        shape.Items.Add(new Separator()); foreach (var m in new[] { grp, ungrp, front, back, fwd, bwd, aln }) shape.Items.Add(m);
+        shape.Opened += (_, _) => { bool any = !NoSlides && View.SelectedIds.Count > 0; cut.IsEnabled = copy.IsEnabled = dup.IsEnabled = del.IsEnabled = any; paste.IsEnabled = !NoSlides && CanPaste(); foreach (var m in new[] { grp, ungrp, front, back, fwd, bwd, aln }) m.IsEnabled = any; };
         View.ContextMenu = shape;
 
         var thumb = new ContextMenu();

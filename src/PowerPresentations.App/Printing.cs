@@ -11,13 +11,15 @@ namespace PowerPresentations.App;
 /// <summary>Stampa: una diapositiva per pagina (esclude le nascoste, come PowerPoint), centrata e in scala.</summary>
 public static class SlidePrint
 {
-    public static FixedDocument Build(PptxDocument doc, SlideRenderer r, double pageW, double pageH)
-    {
+    public static FixedDocument Build(PptxDocument doc, SlideRenderer r, double pageW, double pageH, int from = 1, int to = int.MaxValue)
+    {   // from/to: numeri di pagina stampata (1 = prima slide non nascosta), estremi inclusi
         var fd = new FixedDocument();
         fd.DocumentPaginator.PageSize = new Size(pageW, pageH);
+        int n = 0;
         for (int i = 0; i < doc.Slides.Count; i++)
         {
             if (doc.IsHidden(i)) continue;
+            n++; if (n < from || n > to) continue;
             var dl = r.Render(i);
             double k = Math.Min((pageW - 48) / dl.Width, (pageH - 48) / dl.Height);
             var img = new Image { Source = SlideDrawing.ToBitmap(dl, (int)Math.Clamp(dl.Width * k * 2.5, 800, 3200)), Width = dl.Width * k, Height = dl.Height * k, Stretch = Stretch.Fill };

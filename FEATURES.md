@@ -24,7 +24,7 @@ un test automatico (nome del test o dello script tra parentesi). `[ ]` = non fat
 - [x] P0 Esporta PDF (PDFsharp, slide nascoste escluse come in PowerPoint) — `PdfTests.*`, confronto visivo
 - [ ] P1 Salva come `.pptm`/`.potx`, apertura `.ppt` / `.pptm` (oggi: messaggio di formato non valido)
 - [x] P1 Annulla / Ripristina (pulsanti, Ctrl+Z/Ctrl+Y) — `UiTests.RealInput_UndoRedo_*`
-- [x] P2 Stampa (una slide per pagina, nascoste escluse; finestra di stampa di Windows) — `AppCommandTests.Print_WritesOnePagePerVisibleSlide_ToXps` (file XPS, nessuna stampante)
+- [x] P2 Stampa (una slide per pagina, nascoste escluse; finestra di stampa di Windows con intervallo di pagine: `SlidePrint.Build(from, to)`, **senza test automatico** dell'intervallo) — `AppCommandTests.Print_WritesOnePagePerVisibleSlide_ToXps` (file XPS, nessuna stampante)
 - [ ] P2 Esporta come video/immagini, protezione con password
 
 ## Home
@@ -46,6 +46,7 @@ un test automatico (nome del test o dello script tra parentesi). `[ ]` = non fat
 - [x] P0 Forme base (18 geometrie: rettangolo, arrotondato, ellisse, triangoli, rombo, parallelogramma, trapezio, esagono, ottagono, croce, 4 frecce, stella, cheuron, pentagono) — idem
 - [x] P0 Immagini PNG/JPEG/GIF/BMP — idem
 - [x] P0 Tabella (dimensioni libere, stile "Medio 2 – Colore 1") e modifica del testo di cella da API — `OfficeEditTests.TableCellEdit_*`; UI: inserimento 3×3, modifica celle non ancora disponibile da interfaccia
+- [x] P1 Organizza forme: porta in primo/secondo piano, avanti/indietro, raggruppa e separa (gruppi di primo livello; un gruppo ruotato/ribaltato non si separa), allinea e distribuisci rispetto alla selezione (Ctrl+clic), nel ribbon Home e nel menu contestuale — `ArrangeTests.*`, `ShapeAlignTests.*` (UI non provata con input reale)
 - [ ] P1 Altre forme predefinite (callout, flowchart, cuore, fulmine… oggi disegnate come rettangolo), connettori con aggancio, linee
 - [x] P1 Video e audio incorporati (MP4/MOV/WMV/AVI, MP3/WAV/M4A/WMA, tetto 50 MB, anteprima generica) come forme multimediali vere — `MediaCommandTests.*`, `OfficeEditTests.Media_*` (non riprodotti nel clone)
 - [ ] P1 Grafico, SmartArt, equazioni, WordArt, icone, 3D (si **conservano** nel file e il rendering mostra un segnaposto: grafico con workbook incorporato e SmartArt provati dopo modifica e salvataggio, `ChartSmartArtTests`)

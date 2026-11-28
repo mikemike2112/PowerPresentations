@@ -64,12 +64,14 @@ public partial class MainWindow
     {
         if (_doc == null) return;
         CommitEdit(); SaveNotes();
-        var pd = new PrintDialog { UserPageRangeEnabled = false };
+        int shown = Enumerable.Range(0, _doc.Slides.Count).Count(i => !_doc.IsHidden(i));
+        var pd = new PrintDialog { UserPageRangeEnabled = shown > 0, MinPage = 1, MaxPage = (uint)Math.Max(1, shown) };
         pd.PrintTicket.PageOrientation = System.Printing.PageOrientation.Landscape;
         if (pd.ShowDialog() != true) return;
         try
         {
-            var fd = SlidePrint.Build(_doc, _r!, pd.PrintableAreaWidth, pd.PrintableAreaHeight);
+            bool range = pd.PageRangeSelection == PageRangeSelection.UserPages;   // intervallo scelto nel dialogo
+            var fd = SlidePrint.Build(_doc, _r!, pd.PrintableAreaWidth, pd.PrintableAreaHeight, range ? pd.PageRange.PageFrom : 1, range ? pd.PageRange.PageTo : int.MaxValue);
             if (fd.Pages.Count == 0) { ThemedDialog.Notify(this, "Stampa", _doc.Slides.Count == 0 ? "La presentazione non ha nessuna diapositiva." : "Tutte le diapositive sono nascoste: niente da stampare.", DialogKind.Info); return; }
             pd.PrintDocument(fd.DocumentPaginator, Title);
             Status.Text = $"Inviate alla stampante {fd.Pages.Count} pagine.";

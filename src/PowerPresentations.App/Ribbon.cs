@@ -190,6 +190,7 @@ public partial class MainWindow
                 Row(Small("Elenco puntato", "bullets", () => Bullet("bullet"), true), Small("Elenco numerato", "numbers", () => Bullet("number"), true)),
                 Row(Small("Allinea a sinistra", "align-l", () => Align("l"), true), Small("Allinea al centro", "align-c", () => Align("ctr"), true), Small("Allinea a destra", "align-r", () => Align("r"), true), Small("Giustifica", "align-j", () => Align("just"), true)))),
             Group("Disegno", Large("Forme", "shapes", () => OnInsertShape(this, new RoutedEventArgs())), Stack(Small("Elimina forma", "trash", () => OnDeleteShape(this, new RoutedEventArgs())))),
+            Group("Organizza", Stack(Small("Raggruppa", "generic", GroupSel), Small("Separa", "generic", UngroupSel), Small("Allinea forme", "generic", AlignSel)), Stack(Small("Porta in primo piano", "generic", () => ArrangeSel(PowerPresentations.Core.ZMove.Front)), Small("Porta in secondo piano", "generic", () => ArrangeSel(PowerPresentations.Core.ZMove.Back)))),
             Group("Modifica", Stack(Small("Trova e sostituisci", "search", OnFindReplace), Small("Seleziona", "generic", OnSelectMenu))));
 
         var insert = Tab("Inserisci", false,
