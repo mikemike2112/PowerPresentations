@@ -61,7 +61,7 @@ sono tutti spiegati da differenze reali osservate guardando le immagini:
 
 - Grafici, SmartArt, OLE, video/audio: segnaposto (i video/audio inseriti dal clone sono forme multimediali vere di PowerPoint, con anteprima generica e senza riproduzione nel clone) con etichetta; `p:oleObj` e `mc:AlternateContent` con fallback immagine usano il ramo `Fallback`.
 - Testo: niente giustificazione, niente colonne, niente testo verticale/ruotato di 90°, niente crenatura, niente `a:arcTo` nei freeform, small caps ≈ normale.
-- Gruppi: la rotazione/ribaltamento del gruppo non si applica ai figli (la posizione sì).
+- Gruppi: rotazione e ribaltamento del gruppo si applicano ai figli (centro ruotato attorno al centro del gruppo, rotazione e ribaltamenti sommati; `GroupTransformTests`). Gruppo con scala non uniforme e ruotato: il figlio si ridimensiona prima di ruotare (non confrontato con PowerPoint).
 - Immagini: EMF/WMF/SVG senza PNG di ripiego → riquadro grigio; maschere di ritaglio a forma ignorate.
 - Slide numero/data: campo `slidenum` calcolato, `datetime` mostra il testo memorizzato.
 - Transizioni: gli effetti p14 (vortice, cubo…) si leggono come "altro" e si riproducono in dissolvenza. Una transizione che l'utente non cambia resta identica (`mc:AlternateContent` e `p14:dur` conservati, test `TransitionDataLossTests`). Se la cambia, il clone riscrive l'`mc:AlternateContent` con la nuova transizione conservando `p14:dur` (o 500/1000/2000 ms se cambia la velocità); si perdono solo gli attributi p14 specifici dell'effetto precedente, e passando a "Nessuna" l'intero blocco viene rimosso.

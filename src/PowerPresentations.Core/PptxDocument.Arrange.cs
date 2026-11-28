@@ -34,6 +34,21 @@ public sealed partial class PptxDocument
         return o?.X != null && o.Y != null && x?.Cx != null && x.Cy != null ? (o, x) : null;
     }
 
+    static (double Rot, bool FH, bool FV) RotOf(OpenXmlElement e)
+    {
+        A.Transform2D? t = e switch { P.Shape s => s.ShapeProperties?.Transform2D, P.Picture p => p.ShapeProperties?.Transform2D, P.ConnectionShape c => c.ShapeProperties?.Transform2D, _ => null };
+        if (e is P.GroupShape g) { var tg = g.GroupShapeProperties?.TransformGroup; return ((tg?.Rotation?.Value ?? 0) / 60000.0, tg?.HorizontalFlip?.Value == true, tg?.VerticalFlip?.Value == true); }
+        return ((t?.Rotation?.Value ?? 0) / 60000.0, t?.HorizontalFlip?.Value == true, t?.VerticalFlip?.Value == true);
+    }
+
+    static void SetRot(OpenXmlElement e, double deg, bool fh, bool fv)
+    {
+        int r = (int)Math.Round(deg * 60000);
+        if (e is P.GroupShape g) { var tg = g.GroupShapeProperties!.TransformGroup!; tg.Rotation = r == 0 ? null : r; tg.HorizontalFlip = fh ? true : null; tg.VerticalFlip = fv ? true : null; return; }
+        A.Transform2D? t = e switch { P.Shape s => s.ShapeProperties?.Transform2D, P.Picture p => p.ShapeProperties?.Transform2D, P.ConnectionShape c => c.ShapeProperties?.Transform2D, _ => null };
+        if (t == null) return; t.Rotation = r == 0 ? null : r; t.HorizontalFlip = fh ? true : null; t.VerticalFlip = fv ? true : null;
+    }
+
     /// <summary>Porta la forma (di primo livello) davanti/dietro. Ritorna false se non cambia nulla (già in cima/fondo).</summary>
     public bool ArrangeShape(int slide, int id, ZMove move)
     {
@@ -80,7 +95,8 @@ public sealed partial class PptxDocument
         var t = Tree(slide); var grp = TopEl(t, id) as P.GroupShape ?? throw new NotSupportedException("La forma selezionata non è un gruppo.");
         var tg = grp.GroupShapeProperties?.TransformGroup;
         if (tg?.Offset?.X == null || tg.Extents?.Cx == null || tg.ChildOffset?.X == null || tg.ChildExtents?.Cx == null) throw new NotSupportedException("Il gruppo non ha una trasformazione valida.");
-        if ((tg.Rotation?.Value ?? 0) != 0 || tg.HorizontalFlip?.Value == true || tg.VerticalFlip?.Value == true) throw new NotSupportedException("Un gruppo ruotato o ribaltato non si può separare.");   // ponytail: i figli non assorbono rotazione/ribaltamento del gruppo → estenderlo con la composizione delle trasformazioni
+        double grot = (tg.Rotation?.Value ?? 0) / 60000.0; bool gfh = tg.HorizontalFlip?.Value == true, gfv = tg.VerticalFlip?.Value == true;
+        bool transformed = grot != 0 || gfh || gfv;
         double kx = tg.ChildExtents.Cx!.Value > 0 ? (double)tg.Extents.Cx.Value / tg.ChildExtents.Cx.Value : 1, ky = tg.ChildExtents.Cy!.Value > 0 ? (double)tg.Extents.Cy!.Value / tg.ChildExtents.Cy.Value : 1;
         var kids = grp.Elements().Where(IsShapeEl).ToList(); var ids = new List<int>();
         if (grp.Elements().Any(e => !IsShapeEl(e) && e is not P.NonVisualGroupShapeProperties and not P.GroupShapeProperties)) throw new NotSupportedException("Il gruppo contiene elementi che non si possono separare senza perderli.");   // es. mc:AlternateContent: meglio rifiutare che perdere dati
@@ -89,8 +105,19 @@ public sealed partial class PptxDocument
         {
             if (XfOf(e) is { } xf)
             {
-                xf.Off.X = tg.Offset.X!.Value + (long)Math.Round((xf.Off.X!.Value - tg.ChildOffset.X.Value) * kx); xf.Off.Y = tg.Offset.Y!.Value + (long)Math.Round((xf.Off.Y!.Value - tg.ChildOffset.Y!.Value) * ky);
-                xf.Ext.Cx = (long)Math.Round(xf.Ext.Cx!.Value * kx); xf.Ext.Cy = (long)Math.Round(xf.Ext.Cy!.Value * ky);
+                double x = tg.Offset.X!.Value + (xf.Off.X!.Value - tg.ChildOffset.X.Value) * kx, y = tg.Offset.Y!.Value + (xf.Off.Y!.Value - tg.ChildOffset.Y!.Value) * ky, w = xf.Ext.Cx!.Value * kx, h = xf.Ext.Cy!.Value * ky;
+                if (transformed)
+                {
+                    // stessa composizione del renderer: il centro ruota attorno al centro del gruppo, rotazione e ribaltamenti del figlio si sommano
+                    var (rot, fh, fv) = RotOf(e); if (e is P.GraphicFrame) throw new NotSupportedException("Il gruppo contiene una tabella o un oggetto che non può ruotare: non si può separare.");
+                    double dx = x + w / 2 - (tg.Offset.X.Value + tg.Extents.Cx.Value / 2.0), dy = y + h / 2 - (tg.Offset.Y.Value + tg.Extents.Cy.Value / 2.0);
+                    if (gfh) { dx = -dx; fh = !fh; rot = -rot; }
+                    if (gfv) { dy = -dy; fv = !fv; rot = -rot; }
+                    double a = grot * Math.PI / 180, c = Math.Cos(a), sn = Math.Sin(a);
+                    x = tg.Offset.X.Value + tg.Extents.Cx.Value / 2.0 + dx * c - dy * sn - w / 2; y = tg.Offset.Y.Value + tg.Extents.Cy.Value / 2.0 + dx * sn + dy * c - h / 2;
+                    SetRot(e, ((rot + grot) % 360 + 360) % 360, fh, fv);
+                }
+                xf.Off.X = (long)Math.Round(x); xf.Off.Y = (long)Math.Round(y); xf.Ext.Cx = (long)Math.Round(w); xf.Ext.Cy = (long)Math.Round(h);
             }
             ids.Add((int)(IdOfEl(e) ?? 0));
         }

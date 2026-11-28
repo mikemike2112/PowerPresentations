@@ -30,10 +30,27 @@ public sealed partial class SlideRenderer
         public int No;
     }
 
-    readonly record struct Xf(double Sx, double Sy, double Tx, double Ty)
+    /// <summary>Un livello di gruppo: scala/traslazione dallo spazio dei figli a quello del gruppo, poi ribaltamento e rotazione attorno al centro (Cx,Cy, EMU nello spazio del gruppo); Up = gruppo che lo contiene.</summary>
+    sealed record Xf(double Sx, double Sy, double Tx, double Ty, double Rot = 0, bool FH = false, bool FV = false, double Cx = 0, double Cy = 0, Xf? Up = null)
     {
         public static readonly Xf Id = new(1, 1, 0, 0);
-        public bool IsId => this == Id;
+    }
+
+    /// <summary>Porta un riquadro (EMU, nello spazio dei figli) in coordinate slide, applicando scala, ribaltamento e rotazione di ogni gruppo; la rotazione e i ribaltamenti della forma si compongono con quelli dei gruppi.</summary>
+    static (double X, double Y, double W, double H, double Rot, bool FH, bool FV) MapBox(Xf? xf, double x, double y, double w, double h, double rot, bool fh, bool fv)
+    {
+        for (var l = xf; l != null; l = l.Up)
+        {
+            x = x * l.Sx + l.Tx; y = y * l.Sy + l.Ty; w *= l.Sx; h *= l.Sy;
+            if (l.Rot == 0 && !l.FH && !l.FV) continue;
+            double dx = x + w / 2 - l.Cx, dy = y + h / 2 - l.Cy;
+            if (l.FH) { dx = -dx; fh = !fh; rot = -rot; }
+            if (l.FV) { dy = -dy; fv = !fv; rot = -rot; }
+            double a = l.Rot * Math.PI / 180, c = Math.Cos(a), sn = Math.Sin(a);
+            double cx = l.Cx + dx * c - dy * sn, cy = l.Cy + dx * sn + dy * c;
+            x = cx - w / 2; y = cy - h / 2; rot = (rot + l.Rot) % 360;
+        }
+        return (x, y, w, h, rot, fh, fv);
     }
 
     static double Emu(double v) => v / 12700.0;
@@ -210,9 +227,13 @@ public sealed partial class SlideRenderer
                         double ox = Num(gx, "off", "x"), oy = Num(gx, "off", "y"), cx = Num(gx, "ext", "cx"), cy = Num(gx, "ext", "cy");
                         double chx = Num(gx, "chOff", "x"), chy = Num(gx, "chOff", "y"), chw = Num(gx, "chExt", "cx"), chh = Num(gx, "chExt", "cy");
                         double kx = chw > 0 ? cx / chw : 1, ky = chh > 0 ? cy / chh : 1;
-                        // ponytail: la rotazione/ribaltamento del gruppo non è applicata ai figli
-                        var nx = new Xf(kx * xf.Sx, ky * xf.Sy, (ox - chx * kx) * xf.Sx + xf.Tx, (oy - chy * ky) * xf.Sy + xf.Ty);
-                        if (top) st.Dl.Hits.Add((IdOf(e), new RectD(Emu(ox * xf.Sx + xf.Tx), Emu(oy * xf.Sy + xf.Ty), Emu(cx * xf.Sx), Emu(cy * xf.Sy)), false));   // il gruppo si seleziona e si sposta come blocco
+                        double grot = ((double?)gx.Attribute("rot") ?? 0) / 60000.0; bool gfh = (string?)gx.Attribute("flipH") is "1" or "true", gfv = (string?)gx.Attribute("flipV") is "1" or "true";
+                        var nx = new Xf(kx, ky, ox - chx * kx, oy - chy * ky, grot, gfh, gfv, ox + cx / 2, oy + cy / 2, xf);
+                        if (top)
+                        {
+                            var gb = MapBox(xf, ox, oy, cx, cy, 0, false, false);   // il gruppo si seleziona e si sposta come blocco (riquadro non ruotato + rotazione per il hit-test)
+                            st.Dl.Hits.Add((IdOf(e), new RectD(Emu(gb.X), Emu(gb.Y), Emu(gb.W), Emu(gb.H)), false)); if (grot != 0) st.Dl.HitRot[IdOf(e)] = grot;
+                        }
                         DrawTree(st, e, nx, slideLevel, false);
                         break;
                     }
@@ -242,7 +263,8 @@ public sealed partial class SlideRenderer
         rot = ((double?)xfrm.Attribute("rot") ?? 0) / 60000.0;
         fh = (string?)xfrm.Attribute("flipH") is "1" or "true"; fv = (string?)xfrm.Attribute("flipV") is "1" or "true";
         double x = Num(xfrm, "off", "x"), y = Num(xfrm, "off", "y"), w = Num(xfrm, "ext", "cx"), h = Num(xfrm, "ext", "cy");
-        return new RectD(Emu(x * xf.Sx + xf.Tx), Emu(y * xf.Sy + xf.Ty), Emu(w * xf.Sx), Emu(h * xf.Sy));
+        var m = MapBox(xf, x, y, w, h, rot, fh, fv); rot = m.Rot; fh = m.FH; fv = m.FV;
+        return new RectD(Emu(m.X), Emu(m.Y), Emu(m.W), Emu(m.H));
     }
 
     void DrawSp(St st, XElement sp, Xf xf, bool slideLevel, bool top)
