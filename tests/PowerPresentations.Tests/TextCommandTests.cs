@@ -11,6 +11,14 @@ public class TextCommandTests
     static int FirstText(PptxDocument d, int s) => new SlideRenderer(d).Render(s).Hits.First(h => h.HasText).Id;
 
     [Fact]
+    public void PasteShapes_MalformedClipXml_ThrowsFormatException_NotXmlException()
+    {
+        using var d = PptxDocument.New();
+        var clip = new ShapeClip(); clip.Shapes.Add("<p:sp xmlns:p=\"urn:x\"><oops>");
+        Assert.Throws<PptxFormatException>(() => d.PasteShapes(0, clip));
+    }
+
+    [Fact]
     public void SetShapeText_LineBreak_IsKeptAsBreak_NotControlChar()
     {
         using var d = PptxDocument.New();

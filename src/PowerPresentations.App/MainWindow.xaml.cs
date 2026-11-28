@@ -98,7 +98,7 @@ public partial class MainWindow : Window
         Button Q(string name, string icon, Action run) { var b = new Button { Style = (Style)FindResource("RibbonButton"), Width = 32, Height = 30, Padding = new Thickness(0), Content = Icons.Make(icon, 18), ToolTip = name }; AutomationProperties.SetName(b, name); b.Click += (_, _) => run(); QuickBar.Children.Add(b); return b; }
         Q("Salva", "save", () => DoSave(false));
         _undoBtn = Q("Annulla", "undo", DoUndo); _redoBtn = Q("Ripristina azione", "redo", DoRedo);
-        Q("Avvia presentazione", "play-here", () => StartShow(0, false));
+        Q("Avvia presentazione", "play-here", () => StartSafe(0));
         UpdateQuick();
         Button C(string name, string icon, Action run, bool close = false)
         {
@@ -146,7 +146,7 @@ public partial class MainWindow : Window
         Button B(string name, string icon, Action run) { var b = new Button { Style = (Style)FindResource("RibbonButton"), Width = 30, Height = 22, Padding = new Thickness(0), Content = Icons.Make(icon, 14), ToolTip = name }; AutomationProperties.SetName(b, name); b.Click += (_, _) => run(); StatusRight.Children.Add(b); return b; }
         var notes = new ToggleButton { Content = "Note", IsChecked = true, FontSize = 12, Padding = new Thickness(8, 1, 8, 1) }; AutomationProperties.SetName(notes, "Note (barra di stato)");
         notes.Click += (_, _) => SetNotesVisible(notes.IsChecked == true); StatusRight.Children.Add(notes);
-        B("Normale", "normal", () => SetSorter(false)); B("Sequenza diapositive", "sorter", () => SetSorter(true)); B("Presentazione", "play-here", () => StartShow(_cur, false));
+        B("Normale", "normal", () => SetSorter(false)); B("Sequenza diapositive", "sorter", () => SetSorter(true)); B("Presentazione", "play-here", () => StartSafe(_cur));
         B("Riduci zoom", "min", () => SetZoom((int)_zoom.Value - 10));
         _zoom = new Slider { Minimum = 25, Maximum = 200, Value = 100, Width = 130, VerticalAlignment = VerticalAlignment.Center }; AutomationProperties.SetName(_zoom, "Zoom");
         _zoom.ValueChanged += (_, e) => { View.Zoom = e.NewValue / 100; _zoomText.Text = $"{(int)e.NewValue}%"; };
@@ -597,8 +597,7 @@ public partial class MainWindow : Window
     void OnInsertText(object s, RoutedEventArgs e)
     {
         if (_doc == null) return;
-        var (w, h) = _doc.SlideSize; Snap();
-        int id = _doc.AddTextBox(_cur, w / 2 - 150, h / 2 - 20, 300, 40, "Testo");
+        var (w, h) = _doc.SlideSize; int id = Guard(() => _doc.AddTextBox(_cur, w / 2 - 150, h / 2 - 20, 300, 40, "Testo"));
         RefreshCurrent(); View.SelectedId = id; UpdateLayout(); BeginEdit(id);
     }
 
@@ -606,8 +605,7 @@ public partial class MainWindow : Window
     {
         if (_doc == null) return;
         int k = ListPicker.Pick(this, "Inserisci forma", Shapes.Select(x => x.Name)); if (k < 0) return;
-        var (w, h) = _doc.SlideSize; Snap();
-        int id = _doc.AddShape(_cur, Shapes[k].Prst, w / 2 - 100, h / 2 - 60, 200, 120);
+        var (w, h) = _doc.SlideSize; int id = Guard(() => _doc.AddShape(_cur, Shapes[k].Prst, w / 2 - 100, h / 2 - 60, 200, 120));
         RefreshCurrent(); View.SelectedId = id;
     }
 
@@ -635,8 +633,7 @@ public partial class MainWindow : Window
     void OnInsertTable(object s, RoutedEventArgs e)
     {
         if (_doc == null) return;
-        var (w, h) = _doc.SlideSize; Snap();
-        int id = _doc.AddTable(_cur, 3, 3, w * 0.15, h * 0.35, w * 0.7);
+        var (w, h) = _doc.SlideSize; int id = Guard(() => _doc.AddTable(_cur, 3, 3, w * 0.15, h * 0.35, w * 0.7));
         RefreshCurrent(); View.SelectedId = id; OnSelect(id);
     }
 
@@ -689,6 +686,9 @@ public partial class MainWindow : Window
     // ---------- presentazione ----------
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
 
+    /// <summary>Come StartShow(start, false) ma senza slide non fa nulla (il controller non ha nulla da mostrare).</summary>
+    void StartSafe(int start) { if (_doc?.Slides.Count > 0) StartShow(start, false); else Status.Text = "La presentazione non ha diapositive."; }
+
     void OnPresent(object s, RoutedEventArgs e) => StartShow(0, false);
     void OnPresentHere(object s, RoutedEventArgs e) => StartShow(_cur, false);
     void OnPresenter(object s, RoutedEventArgs e) => StartShow(_cur, true);
@@ -726,7 +726,7 @@ public partial class MainWindow : Window
     {
         var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
         bool typing = Keyboard.FocusedElement is TextBox;
-        if (e.Key == Key.F5 && _doc != null) { StartShow(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? _cur : 0, false); e.Handled = true; }
+        if (e.Key == Key.F5 && _doc != null) { StartSafe(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? _cur : 0); e.Handled = true; }
         else if (ctrl && e.Key == Key.S) { DoSave(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); e.Handled = true; }
         else if (ctrl && e.Key == Key.O) { OnOpen(this, e); e.Handled = true; }
         else if (ctrl && e.Key == Key.N) { OnNew(this, e); e.Handled = true; }

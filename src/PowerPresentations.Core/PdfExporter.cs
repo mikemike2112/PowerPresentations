@@ -40,8 +40,8 @@ public static class PdfExporter
         }
         if (pdf.PageCount == 0) throw new InvalidOperationException("Nessuna slide da esportare.");
         var tmp = path + ".tmp";
-        pdf.Save(tmp);
-        File.Move(tmp, path, true);
+        try { pdf.Save(tmp); File.Move(tmp, path, true); }
+        catch { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (IOException) { } throw; }   // niente .tmp orfano se il salvataggio fallisce
     }
 
     static XGraphicsPath PathOf(IReadOnlyList<Seg> segs)

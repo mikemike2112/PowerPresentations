@@ -95,7 +95,7 @@ public sealed partial class PptxDocument
                 var spPr = x.Element(Ns.P + "spPr")!;
                 if (spPr.Element(Ns.A + "xfrm") == null)
                 {
-                    var b = boxes.Value.First(h => h.Id == id).Box;
+                    var b = boxes.Value.FirstOrDefault(h => h.Id == id) is { Id: not 0 } hit ? hit.Box : throw new PptxFormatException("Posizione della forma non determinabile.");
                     spPr.AddFirst(new XElement(Ns.A + "xfrm", new XElement(Ns.A + "off", new XAttribute("x", Emu(b.X)), new XAttribute("y", Emu(b.Y))), new XElement(Ns.A + "ext", new XAttribute("cx", Emu(b.W)), new XAttribute("cy", Emu(b.H)))));
                 }
             }
@@ -182,7 +182,9 @@ public sealed partial class PptxDocument
     {
         var sp = Slide(slide); var tree = Tree(sp); var result = new List<int>();
         int next = NextShapeId(sp); int counter = 0;
-        var xs = clip.Shapes.Select(SafeParse).ToList();
+        List<XElement> xs;
+        try { xs = clip.Shapes.Select(SafeParse).ToList(); }
+        catch (XmlException) { throw new PptxFormatException("Dati incollati non validi."); }   // la clipboard è un input non fidato
         foreach (var x in xs) if (!ShapeNames.Contains(x.Name.LocalName) || x.Name.Namespace != Ns.P) throw new PptxFormatException("Dati incollati non validi.");
         var taken = tree.Elements().Where(e => ShapeNames.Contains(e.LocalName)).Select(e => FirstOff(SafeParse(e.OuterXml))).Where(o => o != null).Select(o => o!.Value).ToHashSet();
         long shift = 0;

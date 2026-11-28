@@ -27,6 +27,7 @@ public partial class MainWindow
 
     FrameworkElement Wire(ButtonBase b, string label, Action? run, string icon)
     {
+        if (run != null && label != "Nuova diapositiva") { var inner = run; run = () => { if (_doc?.Slides.Count > 0) inner(); else Status.Text = "La presentazione non ha diapositive: aggiungine una."; }; }   // ponytail: file senza slide → solo Nuova diapositiva; i tasti rapidi non sono coperti
         AutomationProperties.SetName(b, label); _pendingCmds.Add(new CmdMeta(label, icon, run));
         if (run == null) { b.IsEnabled = false; b.ToolTip = NotYet; }
         else { b.Click += (_, _) => run(); b.ToolTip = label; _cmds.Add((label, run)); }
