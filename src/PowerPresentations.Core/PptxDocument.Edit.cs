@@ -284,6 +284,8 @@ public sealed partial class PptxDocument
         if (FindShape(sp, id) is { } sh) return sh.TextBody == null ? new() : new() { sh.TextBody };
         var gf = sp.Slide!.Descendants<P.GraphicFrame>().FirstOrDefault(g => g.NonVisualGraphicFrameProperties?.NonVisualDrawingProperties?.Id?.Value == (uint)id);
         if (gf != null) return gf.Descendants<A.TextBody>().Cast<OpenXmlCompositeElement>().ToList();
+        var grp = sp.Slide.Descendants<P.GroupShape>().FirstOrDefault(g => g.NonVisualGroupShapeProperties?.NonVisualDrawingProperties?.Id?.Value == (uint)id);
+        if (grp != null) return grp.Descendants<P.Shape>().Where(s => s.TextBody != null).Select(s => (OpenXmlCompositeElement)s.TextBody!).Concat(grp.Descendants<A.TextBody>()).Distinct().ToList();   // un gruppo: il testo di tutti i figli
         if (sp.Slide.Descendants<P.NonVisualDrawingProperties>().Any(n => n.Id?.Value == (uint)id)) return new();
         throw new KeyNotFoundException($"Forma {id} non trovata.");
     }

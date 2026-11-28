@@ -18,6 +18,19 @@ public class MediaCommandTests
     public static byte[] FakeMp4() => new byte[] { 0, 0, 0, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'i', (byte)'s', (byte)'o', (byte)'m', 0, 0, 2, 0, (byte)'i', (byte)'s', (byte)'o', (byte)'m', (byte)'m', (byte)'p', (byte)'4', (byte)'1', 0, 0, 0, 8, (byte)'f', (byte)'r', (byte)'e', (byte)'e' };
 
     [Fact]
+    public void AddMedia_LockedFile_Throws_AndLeavesNoOrphanPart()
+    {
+        var f = Path.Combine(Env.Work, "locked-" + Guid.NewGuid().ToString("N") + ".mp3"); File.WriteAllBytes(f, new byte[100]);
+        var a = Path.Combine(Env.Work, "lock-a.pptx"); var b = Path.Combine(Env.Work, "lock-b.pptx");
+        using var d = PptxDocument.New(); d.SaveAs(a);
+        using (var hold = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Throws<PptxFormatException>(() => d.AddMedia(0, f, ComEditFixture.Png, 0, 0, 10, 10));
+        d.SaveAs(b);
+        using var za = System.IO.Compression.ZipFile.OpenRead(a); using var zb = System.IO.Compression.ZipFile.OpenRead(b);
+        Assert.Equal(za.Entries.Count, zb.Entries.Count);
+    }
+
+    [Fact]
     public void AddMedia_AudioAndVideo_ValidRelationships_PosterAndBytesKept()
     {
         using var d = PptxDocument.New();

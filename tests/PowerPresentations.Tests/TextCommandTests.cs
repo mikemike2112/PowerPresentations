@@ -11,6 +11,21 @@ public class TextCommandTests
     static int FirstText(PptxDocument d, int s) => new SlideRenderer(d).Render(s).Hits.First(h => h.HasText).Id;
 
     [Fact]
+    public void FormatOnGroup_AppliesToChildrenText_FileValid()
+    {
+        var src = Env.CorpusPath("group-shapes.pptx"); var dst = Out("group-format");
+        using (var d = PptxDocument.Open(src))
+        {
+            int g = d.ShapeIds(0).First(i => d.ShapeLabel(0, i).StartsWith("Gruppo") || d.ShapeLabel(0, i).StartsWith("Group"));
+            var bodies = d.TextBodies(0, g); Assert.NotEmpty(bodies);
+            d.SetFormat(0, g, bold: true, colorHex: "FF0000"); d.SetAlignment(0, g, "ctr"); d.SetBullet(0, g, "bullet");
+            Assert.All(bodies.SelectMany(b => b.Descendants<A.Run>()), r => Assert.Equal("1", r.RunProperties!.GetAttribute("b", "").Value));
+            d.SaveAs(dst);
+        }
+        Assert.Empty(RoundTripTests.NewErrors(src, dst));
+    }
+
+    [Fact]
     public void SetFormat_Color_ReplacesGradientFill_NoDoubleFill()
     {
         using var d = PptxDocument.New();

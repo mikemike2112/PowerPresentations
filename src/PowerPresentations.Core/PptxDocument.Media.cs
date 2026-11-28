@@ -31,9 +31,11 @@ public sealed partial class PptxDocument
 
         var sp = Slide(slide); int id = NextShapeId(sp);
         var ext = Path.GetExtension(path).ToLowerInvariant();
-        var dp = _doc.CreateMediaDataPart(mt.Type, ext);
-        try { using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); dp.FeedData(fs); }
+        byte[] bytes;   // si legge prima di creare le part: un file bloccato non lascia una part orfana nel documento
+        try { bytes = File.ReadAllBytes(path); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new PptxFormatException($"Impossibile leggere il file: {e.Message}", e); }
+        var dp = _doc.CreateMediaDataPart(mt.Type, ext);
+        using (var ms0 = new MemoryStream(bytes)) dp.FeedData(ms0);
         string link = mt.Kind == "video" ? sp.AddVideoReferenceRelationship(dp).Id : sp.AddAudioReferenceRelationship(dp).Id;
         string media = sp.AddMediaReferenceRelationship(dp).Id;
         var ip = sp.AddImagePart(ImageType(posterPng)!);
