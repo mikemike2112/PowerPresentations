@@ -48,6 +48,8 @@ function MouseAt($p) { Front $script:h; [void][W]::SetCursorPos($p.X, $p.Y); Sta
 function ClickAt($p, [int]$n = 1) { MouseAt $p; for ($i = 0; $i -lt $n; $i++) { [W]::mouse_event(2, 0, 0, 0, 0); [W]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 80 }; Start-Sleep -Milliseconds 500 }
 function DragTo($a, $b) { MouseAt $a; [W]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 150; foreach ($s in 1..8) { [void][W]::SetCursorPos([int]($a.X + ($b.X - $a.X) * $s / 8), [int]($a.Y + ($b.Y - $a.Y) * $s / 8)); Start-Sleep -Milliseconds 40 }; [W]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 600 }
 function Zip($file, $entry) { Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead($file); try { $e = $z.GetEntry($entry); $sr = New-Object IO.StreamReader $e.Open(); $sr.ReadToEnd() } finally { $z.Dispose() } }
+# x dell'off del primo <p:grpSp> (non quello del gruppo radice <p:spTree>, che e' sempre 0)
+function GrpOff($xml) { if ($xml -match '(?s)<p:grpSp[ >].*?<p:grpSpPr><a:xfrm><a:off x="(\d+)"') { [long]$Matches[1] } else { throw 'gruppo senza xfrm' } }
 function Start-App($file) {
     $script:p = Start-Process $exe -ArgumentList "`"$file`"" -PassThru
     $deadline = (Get-Date).AddSeconds(25); while (-not $p.MainWindowHandle -or $p.MainWindowHandle -eq 0) { Start-Sleep -Milliseconds 300; $p.Refresh(); if ((Get-Date) -gt $deadline) { throw 'finestra non apparsa' } }
@@ -75,19 +77,19 @@ try {
     ClickAt (Pt $lay 20 20); $tb = Pt $lay ($lay.text.x + 20) ($lay.text.y + $lay.text.h / 2); ClickAt $tb 2
     Keys '^{END}'; Keys 'Z'; Keys '^{ENTER}'; Keys '^s'; $xml = Zip $f 'ppt/slides/slide1.xml'
     $res.textBr = ($xml -match '<a:br') -and ($xml -notmatch [char]0x0B) -and ($xml -match 'Z')
-    $before = ([regex]::Matches($xml, '<p:sp>')).Count
+    $before = ([regex]::Matches($xml, '<p:sp[ >]')).Count
     PressBtn 'Inserisci'; PressBtn 'Casella di testo'; Keys '{ESC}'; PressBtn 'Tabella'; Keys '^s'; $mid = Zip $f 'ppt/slides/slide1.xml'
     Keys '^z'; Keys '^z'; Keys '^s'; $after = Zip $f 'ppt/slides/slide1.xml'
-    $res.insertUndo = (([regex]::Matches($mid, '<p:sp>')).Count -gt $before) -and (([regex]::Matches($after, '<p:sp>')).Count -eq $before) -and ($after -notmatch '<a:tbl>')
+    $res.insertUndo = (([regex]::Matches($mid, '<p:sp[ >]')).Count -gt $before) -and (([regex]::Matches($after, '<p:sp[ >]')).Count -eq $before) -and ($after -notmatch '<a:tbl>')
     Shot 'B-dopo-annulla'; Stop-App
     # --- C: gruppo
     $lay.w = $lay.gw; $lay.h = $lay.gh; $f = Join-Path $Work 'g.pptx'; Start-App $f
     $pg = Pt $lay $lay.group.cx $lay.group.cy; ClickAt $pg; $res.groupSel = StatusText
-    $gx = (Zip $f 'ppt/slides/slide1.xml') -replace '(?s).*?<p:grpSpPr><a:xfrm><a:off x="(\d+)".*', '$1'
+    $gx = GrpOff (Zip $f 'ppt/slides/slide1.xml')
     DragTo $pg @{ X = $pg.X + 50; Y = $pg.Y + 30 }; Keys '^s'
-    $gx2 = (Zip $f 'ppt/slides/slide1.xml') -replace '(?s).*?<p:grpSpPr><a:xfrm><a:off x="(\d+)".*', '$1'
-    $res.groupMoved = ([long]$gx2 -gt [long]$gx); $res.groupXs = "$gx -> $gx2"
-    PressBtn 'Home'; PressBtn 'G'; PressBtn 'C'; PressBtn 'S'; PressBtn 'A+'; PressBtn 'Colore carattere rosso'; Keys '^s'
+    $gx2 = GrpOff (Zip $f 'ppt/slides/slide1.xml')
+    $res.groupMoved = ([long]$gx2 -gt [long]$gx); $res.groupXs = "$gx -> $gx2 (atteso ~" + [long]($gx + 50 / $pg.K * 12700) + ")"
+    PressBtn 'Home'; PressBtn 'Grassetto'; PressBtn 'Corsivo'; PressBtn 'Sottolineato'; PressBtn 'Aumenta dimensione carattere'; PressBtn 'Colore carattere rosso'; Keys '^s'
     $x = Zip $f 'ppt/slides/slide1.xml'; $res.groupFmt = ($x -match 'b="1"') -and ($x -match 'i="1"') -and ($x -match 'u="sng"') -and ($x -match 'C00000')
     Shot 'C-gruppo'; Stop-App
 } catch { $res.error = $_.Exception.Message + ' @' + $_.InvocationInfo.ScriptLineNumber } finally { Stop-App }
